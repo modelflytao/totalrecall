@@ -38,3 +38,31 @@ def test_render_recurring_section_excludes_singletons(home):
     assert "Title oneoff" not in recurring_section            # singleton excluded here
     assert "1 个一次性" in text                                # singleton count noted
     assert "反复出现(≥2次) 1" in text                          # stats line
+
+
+def _applied_p(pid, override=None):
+    ev = [Evidence("s1", "claude-code", [1], "2026-06-10T00:00:00Z", "h1"),
+          Evidence("s2", "claude-code", [1], "2026-06-11T00:00:00Z", "h2")]
+    return Pattern(pid, f"Title {pid}", "rule-violation", "llm", f"Desc {pid}",
+                   "2026-06-01T00:00:00Z", "2026-06-12T00:00:00Z", 5, 3, evidence=ev,
+                   status="active", applied_at="2026-06-05T00:00:00Z",
+                   applied_rule="the rule text", verdict_override=override)
+
+def test_render_waived_pattern_not_in_ineffective_or_urgent(home):
+    paths.ensure_dirs()
+    patterns_store.save(_applied_p("wv", override="waived"))
+    render.write(now=NOW, n_sessions=10, n_projects=2)
+    text = paths.insights_path().read_text(encoding="utf-8")
+    assert "已复核" in text                                     # dedicated reviewed/waived bucket
+    inef = text.split("⚠️ 修复无效")[1] if "⚠️ 修复无效" in text else ""
+    assert "Title wv" not in inef                              # not condemned as ineffective
+    urgent = text.split("🔥")[1].split("\n## ")[0]
+    assert "Title wv" not in urgent                            # not surfaced as top friction
+
+def test_render_two_cc_recurrences_shown_ineffective(home):
+    paths.ensure_dirs()
+    patterns_store.save(_applied_p("inf"))
+    render.write(now=NOW, n_sessions=10, n_projects=2)
+    text = paths.insights_path().read_text(encoding="utf-8")
+    assert "⚠️ 修复无效" in text
+    assert "Title inf" in text.split("⚠️ 修复无效")[1]

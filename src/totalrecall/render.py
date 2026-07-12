@@ -16,7 +16,7 @@ def write(now: datetime, n_sessions: int, n_projects: int) -> None:
     lines.append("## 🔥 当前最该处理的摩擦 (按 strength)")
     if not patterns:
         lines.append("_(还没有累积到摩擦模式)_")
-    _urgent = [p for p in patterns if derive_status(p, now) not in ("resolved", "ineffective")]
+    _urgent = [p for p in patterns if derive_status(p, now) not in ("resolved", "ineffective", "waived")]
     for i, p in enumerate(_urgent[:15], 1):
         date = p.last_seen[:10]
         lines.append(f"{i}. **{p.title}** — {p.category} · 出现 {p.occurrences} 次 · 最近 {date}")
@@ -57,18 +57,27 @@ def write(now: datetime, n_sessions: int, n_projects: int) -> None:
     # --- Phase 2: applied-rule outcomes ---
     applied = [p for p in patterns if p.applied_at]
     if applied:
-        buckets = {"resolved": [], "ineffective": [], "pending": []}
+        buckets: dict[str, list] = {"resolved": [], "ineffective": [], "waived": [], "pending": []}
         for p in applied:
             st = derive_status(p, now)
-            buckets.get(st if st in ("resolved", "ineffective") else "pending").append(p)
+            buckets.get(st if st in ("resolved", "ineffective", "waived") else "pending").append(p)
         lines.append("")
         lines.append("## 🔧 Phase 2 — 已应用规则的效果")
         for key, head in (("resolved", "✅ 已解决"), ("pending", "⏳ 已应用待验证"),
-                          ("ineffective", "⚠️ 修复无效")):
+                          ("waived", "🔬 已复核·撤销无效判定"), ("ineffective", "⚠️ 修复无效")):
             ps = buckets[key]
             lines.append(f"### {head} ({len(ps)})")
             for p in ps:
                 lines.append(f"- **{p.title}** — 规则: {p.applied_rule or '(?)'}")
+                if key == "ineffective":
+                    tools: dict[str, int] = {}
+                    for e in p.evidence:
+                        tools[e.tool] = tools.get(e.tool, 0) + 1
+                    tstr = ", ".join(f"{k}×{v}" for k, v in sorted(tools.items(), key=lambda x: -x[1]))
+                    refs = ", ".join(e.session_id for e in p.evidence[:5])
+                    lines.append(f"  · 证据来源: {tstr} · 会话: {refs}")
+                elif key == "waived" and p.override_reason:
+                    lines.append(f"  · 撤销依据: {p.override_reason}")
 
     paths.ensure_dirs()
     paths.insights_path().write_text("\n".join(lines) + "\n", encoding="utf-8")
