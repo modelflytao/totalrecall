@@ -1,16 +1,8 @@
 from __future__ import annotations
 import re
-from datetime import datetime
 from difflib import SequenceMatcher
 from .models import Finding, Pattern
 from . import patterns_store
-
-
-def _ts(s):
-    try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except (ValueError, AttributeError):
-        return None
 
 SIM_THRESHOLD = 0.82
 
@@ -54,9 +46,10 @@ def _apply(p: Pattern, f: Finding, now: str) -> None:
         p.phase2_hint = f.phase2_hint
     if p.source != f_source(f):
         p.source = "both"
-    at, et = _ts(p.applied_at), (_ts(f.evidence.ts) or _ts(now))
-    if at and et and et > at:
-        p.status = "ineffective"   # post-apply recurrence (even same session) overrides resolved
+    # NOTE: the "ineffective" verdict is intentionally NOT set here. It is derived at
+    # render time (strength.derive_status) with reachability + distinct-session filtering,
+    # so a single or cross-tool (Codex/OpenCode) recurrence can no longer permanently
+    # condemn a rule the way a stored sticky status once did.
 
 
 def f_source(f: Finding) -> str:

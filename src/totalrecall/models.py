@@ -81,6 +81,8 @@ class Pattern:
     phase2_hint: Optional[str] = None
     applied_at: Optional[str] = None       # when a Phase-2 rule was applied for this pattern
     applied_rule: Optional[str] = None     # the rule text that was written
+    verdict_override: Optional[str] = None # "waived" = human/forensic override of the machine verdict
+    override_reason: Optional[str] = None  # why the verdict was overridden (audit trail)
 
 
 def evidence_from_dict(d: dict) -> Evidence:
@@ -108,4 +110,5 @@ def pattern_from_dict(d: dict) -> Pattern:
         evidence=[evidence_from_dict(e) for e in d.get("evidence", [])],
         status=d.get("status", "active"), phase2_hint=d.get("phase2_hint"),
         applied_at=d.get("applied_at"), applied_rule=d.get("applied_rule"),
+        verdict_override=d.get("verdict_override"), override_reason=d.get("override_reason"),
     )

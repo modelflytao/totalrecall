@@ -22,6 +22,8 @@ def test_not_resolved_if_recurred_after_apply():
     p = _p(applied_at="2026-06-10T00:00:00Z", ev_ts="2026-06-12T00:00:00Z")  # later evidence
     assert derive_status(p, NOW, resolved_after_days=14) != "resolved"
 
-def test_ineffective_is_sticky():
-    p = _p(applied_at="2026-06-10T00:00:00Z", status="ineffective", ev_ts="2026-06-12T00:00:00Z")
-    assert derive_status(p, NOW, resolved_after_days=14) == "ineffective"
+def test_ineffective_not_sticky_rederived():
+    # NEW: 'ineffective' is re-derived each render, not stored-sticky. A stored 'ineffective'
+    # with only a pre-apply (non-recurring) evidence is recomputed and cleared.
+    p = _p(applied_at="2026-06-10T00:00:00Z", status="ineffective", ev_ts="2026-06-05T00:00:00Z")
+    assert derive_status(p, NOW, resolved_after_days=14) != "ineffective"
