@@ -48,6 +48,12 @@ def run(recent_seconds: int = RECENT_SECONDS) -> int:
         for jsonl in root.rglob("*.jsonl"):
             if analysis_dir and jsonl.parent.name == analysis_dir:
                 continue
+            # Skip internal sub-agent / workflow transcripts: they are not
+            # user-driven sessions, so analyzing them yields noise findings and
+            # burns quota. Main sessions live directly under <project>/<uuid>.jsonl;
+            # sub-agent runs live under a "subagents/" dir and are named agent-*.jsonl.
+            if "subagents" in jsonl.parts or jsonl.name.startswith("agent-"):
+                continue
             try:
                 if now - jsonl.stat().st_mtime < recent_seconds:
                     continue   # in-progress; let it settle
