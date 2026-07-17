@@ -25,7 +25,11 @@ def handle(stdin, env) -> int:
         marker = config.load().analysis_marker_env
         if env.get(marker):                 # hook-layer self-exclusion
             return 0
-        payload = json.loads(stdin.read() or "{}")
+        # Some shells (e.g. PowerShell piping to a native command) prepend a
+        # UTF-8 BOM to stdin, which json.loads rejects. Strip a leading BOM so
+        # the hook still enqueues instead of silently failing to parse.
+        raw = (stdin.read() or "{}").lstrip(chr(0xFEFF)) or "{}"
+        payload = json.loads(raw)
         path = payload.get("transcript_path")
         if path:
             queue.enqueue(path)
