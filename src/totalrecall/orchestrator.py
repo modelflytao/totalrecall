@@ -84,9 +84,15 @@ def default_runner(prompt: str, model: str, cwd: str, env: dict) -> str:
     if proc.returncode != 0:
         try:
             with paths.log_path().open("a", encoding="utf-8") as fh:
-                fh.write(f"claude runner exit {proc.returncode}: {(proc.stderr or '')[:500]}\n")
+                fh.write(f"claude runner exit {proc.returncode}: {(proc.stderr or proc.stdout or '')[:500]}\n")
         except Exception:
             pass
+        # Raise (don't return "") so process_path marks the session PENDING
+        # (retryable) instead of done-with-zero-findings. A non-zero exit is
+        # almost always a transient rate/usage-limit or network failure; silently
+        # discarding loses the session forever (is_new() never re-analyzes a done
+        # session). reconcile re-enqueues pending sessions on the next worker run.
+        raise RuntimeError(f"claude runner failed: exit {proc.returncode}")
     return proc.stdout
 
 
