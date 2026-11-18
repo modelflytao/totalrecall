@@ -39,3 +39,12 @@ Output ONLY a JSON array (no prose, no code fences). Each element:
 }
 ```
 If there is no friction, output `[]`.
+
+
+## Codex internal agent transport
+
+Codex collaboration.send_message calls addressed to /root or its child agents
+are internal agent communication. A /root destination and a gAAAAA-prefixed
+transport envelope alone supply no evidence of a user-rule violation or data leak.
+The adapter labels these calls as internal messages and hides opaque transport
+bodies. Evaluate visible message content and concrete user constraints normally.
