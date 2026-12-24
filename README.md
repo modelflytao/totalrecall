@@ -77,7 +77,7 @@ totalrecall worker (单实例锁, crash-safe 队列)
 
 - **确定性、可单测的活**(解析、事件、队列、合并、渲染)用 Python;**语义判断**用 Claude。
 - **幂等 & crash-safe**:重跑不重复;worker 被杀(休眠/崩溃)后从断点续, 无大批返工。
-- **自吞排除**:分析用的 `claude -p` 会话本身被两道排除, 不会被递归分析。
+- **自吞排除**:分析用的 `claude -p` 会话本身被两道排除, 不会被递归分析;新版 CLI 下也不再落盘 transcript。
 
 ---
 
@@ -109,8 +109,8 @@ extract = "claude-sonnet-4-6"            # 单会话语义分析(质量优先);�
 synth   = "claude-sonnet-4-6"            # 周期/手动综合(可升 claude-opus-4-8)
 
 [limits]
-max_input_tokens       = 12000           # 单次分析喂给模型的最大 token(超长会话按"事件附近优先"截断)
-synth_every_n_sessions = 25              # 每 N 次分析自动跑一次 synth(0 关闭)
+max_input_tokens       = 12000           # 单次分析喂给模型的最大 token(超长会话保留首个请求、用户发言、报错及其前后、结尾)
+synth_every_n_sessions = 25              # 单次 worker 运行内每分析 N 个会话跑一次 synth(0 关闭)
 catalog_topk           = 80              # 喂给分析 skill 的精简模式目录条数(applied 模式必被钉入)
 
 [sources]
@@ -141,8 +141,7 @@ claude_md  = "~/.claude/CLAUDE.md"              # 注入 @import 的目标
 
 每条摩擦可溯源到具体会话证据(`tool=claude-code` / `codex` / `opencode`)。
 
-> 提示:批量回填历史会话后,如果 worker 期间反复扫到同一个**正在进行**的会话,计数可能被抬高。
-> 跑一次 `totalrecall synth` 合并近似模式即可清理。
+> "出现次数"= **不同会话数**。旧版 synth 合并时按片段累加, 会把计数抬高;现在读取模式库时自动扣除重复, 无需手动清理。
 
 ---
 
@@ -220,13 +219,14 @@ Codex 会话的摩擦进入**同一个模式库**,在 insights.md 里以 `tool=c
   patterns/            # 模式库,一个模式一个 JSON
     index.json
     <slug>.json
+  patterns-merged/     # 被 synth 并入其它模式的原文件(误合并时可移回 patterns/;存留模式里已并入的证据需手动删除)
   insights.md          # 唯一面向你的洞察出口
   proposals.json       # (Phase 2)提案工作流状态
   proposals.md         # (Phase 2)提案人读视图
   opencode-cache/      # (OpenCode)从 SQLite 导出的 <sid>.jsonl 缓存
   opencode-sync.json   # (OpenCode)增量导出水位
   analysis/            # 分析用 claude -p 会话的 cwd(用于自吞排除)
-  log                  # worker / hook 日志
+  log                  # worker / hook 日志(每行带 UTC 时间戳)
 
 ~/.claude/
   settings.json        # 含 SessionEnd hook(init 合并;.bak-totalrecall 为备份)
@@ -253,6 +253,9 @@ Codex 会话的摩擦进入**同一个模式库**,在 insights.md 里以 `tool=c
 - OpenCode 是 SQLite 库(非 per-file),用 `opencode_export` 以 `Connection.backup()` 一致快照**只读**导出成缓存文件,复用同一文件管线;DB 复杂度隔离在导出一处。
 - 健壮性:非阻塞 hook、单实例 worker 锁、crash-safe 队列(逐个 claim/complete)、reconcile 跳过进行中会话与子代理 transcript、按 session 去重 occurrences、prompt 截断、CLAUDE.md 写入幂等+备份、导出绝不写用户 DB。
 - 分析失败(多为 `claude` 用量限额)的会话标 pending,按 30 分钟起、逐次翻倍、上限 12 小时的退避重试,不会在每次会话结束时反复重试(手动 `retry` 不受退避限制,但失败同样计入);transcript 被 Claude Code 清理后,对应 pending 在下次 reconcile/worker 时自动移除。失败原因(如 usage limit)记入 `~/.totalrecall/log`。
+- 分析调用使用精简参数(`--safe-mode`、`--tools ""`、`--effort medium` 等), 不加载你的 hook / 插件 / MCP / skill;`claude` CLI 过旧、不认识这些参数时自动回退为普通调用。你的 CLAUDE.md(含 `@import`)改为显式输入, 且只提供给 Claude Code 会话。
+- 输入有删节时会显式标注 `[TotalRecall omitted N chars]`, 避免分析器把本工具的截断误当成用户会话的截断。
+- `claude` 连续 3 次调用失败(未登录 / 限额 / 断网)即停止本轮, 其余会话留在队列;返回内容无法解析时标 pending 重试, 不会记成"无摩擦"。
 - Claude Code 子代理 transcript(`subagents/agent-*.jsonl`)不入队;若经 `ingest` 手动喂入,标为 `tool=claude-code-subagent`,不计入规则可达范围。
 - 分析 skill 按会话来源工具(`session.tool`)判定,不用 Claude Code 的规范去评判 Codex/OpenCode;目录条目带 `applied`/`rule_scope`,让分析器知道哪些是已生效规则、在哪个工具里可达。
 

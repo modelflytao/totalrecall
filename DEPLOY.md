@@ -100,7 +100,7 @@ extract = "claude-sonnet-4-6"            # 单会话分析模型(质量优先)
 synth   = "claude-sonnet-4-6"
 
 [limits]
-max_input_tokens       = 12000           # 单次喂模型的最大 token(超长会话截断)
+max_input_tokens       = 12000           # 单次喂模型的最大 token(超长会话优先保留用户发言与报错)
 synth_every_n_sessions = 25              # 每 N 次分析自动 synth 合并(回填时可设 99999 关掉)
 
 [sources]
@@ -132,7 +132,7 @@ totalrecall reconcile
 totalrecall worker
 ```
 
-> worker 是单次阻塞调用、会一次 drain 完整个队列;若中途被杀(限流/休眠),重跑 `totalrecall worker` 会从断点续(crash-safe,无重复)。回填后想清理计数:`totalrecall synth`。
+> worker 是单次阻塞调用、会一次 drain 完整个队列;若中途被杀(限流/休眠),重跑 `totalrecall worker` 会从断点续(crash-safe,无重复)。`claude` 连续失败 3 次会提前停止, 剩余会话留在队列, 恢复后重跑即可。
 
 ---
 
@@ -176,6 +176,7 @@ totalrecall status                            # sessions/patterns 应 > 0
 | `status` 后 `pending` > 0 | 有会话分析失败(多为 `claude` 限流/未登录,原因见 `~/.totalrecall/log`)。worker 会按退避(30 分钟起翻倍、上限 12 小时)自动重试;要立刻重试:`claude login` 后 `totalrecall retry`(不受退避限制,但失败也计入退避次数,限额未恢复时别反复手动重试)。transcript 已被清理的条目会在下次 reconcile/worker/retry 时自动移除 |
 | 分析很慢 | `claude` 限流。临时切 Haiku(§6),或减少并发(回填本就串行) |
 | `insights.md` 没更新 | 它在 worker drain 完整批后才渲染;`totalrecall worker` 手动跑一次 |
+| `init` 提示 settings.json 不是合法 JSON | 文件未被改动。修正其语法(如去掉注释、尾逗号)后重跑 `totalrecall init` |
 | hook 没触发 | 确认 `~/.claude/settings.json` 含 SessionEnd → `totalrecall hook`;重跑 `totalrecall init`(幂等) |
 | OpenCode 报错 | 确认 `~/.local/share/opencode/opencode.db` 存在;导出是只读的,绝不写你的库 |
 
