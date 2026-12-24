@@ -1,10 +1,15 @@
 from __future__ import annotations
 from datetime import datetime
-from . import patterns_store, paths
-from .strength import strength, derive_status
+from . import patterns_store, paths, config
+from .strength import strength, derive_status as _derive_status
 
 
 def write(now: datetime, n_sessions: int, n_projects: int) -> None:
+    window = config.load().resolved_after_days
+
+    def derive_status(p, now):
+        return _derive_status(p, now, resolved_after_days=window)
+
     patterns = sorted(patterns_store.all(), key=lambda p: strength(p, now), reverse=True)
     recurring = [p for p in patterns if p.occurrences >= 2]   # the actionable signal
     singles = [p for p in patterns if p.occurrences < 2]      # mostly one-off noise
@@ -80,4 +85,4 @@ def write(now: datetime, n_sessions: int, n_projects: int) -> None:
                     lines.append(f"  · 撤销依据: {p.override_reason}")
 
     paths.ensure_dirs()
-    paths.insights_path().write_text("\n".join(lines) + "\n", encoding="utf-8")
+    paths.write_atomic(paths.insights_path(), "\n".join(lines) + "\n")

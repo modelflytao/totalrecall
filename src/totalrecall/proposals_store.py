@@ -37,8 +37,7 @@ def upsert(prop: Proposal) -> None:
     paths.ensure_dirs()
     data = _load_raw()
     data[prop.id] = asdict(prop)
-    paths.proposals_path().write_text(json.dumps(data, indent=2, ensure_ascii=False),
-                                      encoding="utf-8")
+    paths.write_atomic(paths.proposals_path(), json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def by_status(status: str) -> list[Proposal]:

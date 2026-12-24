@@ -57,9 +57,8 @@ class Ledger:
 
     def save(self) -> None:
         paths.ensure_dirs()
-        paths.ledger_path().write_text(
-            json.dumps({"done": self._done, "pending": self._pending}, indent=2),
-            encoding="utf-8")
+        paths.write_atomic(paths.ledger_path(),
+                           json.dumps({"done": self._done, "pending": self._pending}, indent=2))
 
     def is_new(self, path) -> bool:
         path = Path(path)

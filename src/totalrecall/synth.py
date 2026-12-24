@@ -3,6 +3,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from . import patterns_store, paths, config, render, orchestrator, ledger
+from .models import distinct_sessions
+from .strength import _parse
 
 
 def _now() -> datetime:
@@ -42,30 +44,37 @@ def _merge_into(keep_id: str, dup_id: str) -> None:
     dup = patterns_store.get(dup_id)
     if not keep or not dup:
         return
-    seen = {e.snippet_hash for e in keep.evidence}
+    # One evidence entry per session (as merger does), keeping the later one: counting
+    # snippets instead inflated occurrences up to 6x for patterns merged many times.
+    by_session = {e.session_id: i for i, e in enumerate(keep.evidence)}
     for e in dup.evidence:
-        if e.snippet_hash not in seen:
+        i = by_session.get(e.session_id)
+        if i is None:
+            by_session[e.session_id] = len(keep.evidence)
             keep.evidence.append(e)
-            seen.add(e.snippet_hash)
-    keep.occurrences = len(keep.evidence)   # occurrences stays == distinct evidence
-    keep.last_seen = max(keep.last_seen, dup.last_seen)
+        elif (e.ts or "") > (keep.evidence[i].ts or ""):
+            keep.evidence[i] = e
+    keep.occurrences = distinct_sessions(keep.evidence)
+    keep.last_seen = max(keep.last_seen, dup.last_seen, key=_parse)
+    keep.first_seen = min(keep.first_seen, dup.first_seen, key=_parse)
     keep.severity = max(keep.severity, dup.severity)
     keep.phase2_hint = keep.phase2_hint or dup.phase2_hint
     patterns_store.save(keep)
-    (paths.patterns_dir() / f"{dup_id}.json").unlink(missing_ok=True)
-    patterns_store.save(keep)   # rebuild index after deletion
+    patterns_store.archive(dup_id)
 
 
 def run(cfg: config.Config) -> None:
     patterns = [p for p in patterns_store.all() if not p.applied_at]   # protect applied patterns
     if not patterns:
         return
+    allowed = {p.id for p in patterns}      # the model may name applied or invented ids
     for group in _ask_merges(patterns, cfg.synth_model):
-        if len(group) < 2:
+        if not isinstance(group, list):
             continue
-        keep = group[0]
-        for dup in group[1:]:
-            _merge_into(keep, dup)
+        ids = [i for i in dict.fromkeys(x for x in group if isinstance(x, str)) if i in allowed]
+        for dup in ids[1:]:
+            _merge_into(ids[0], dup)
+            allowed.discard(dup)
     lg = ledger.Ledger.load()
     n_projects = len({str(Path(p).parent) for p in lg.done_paths()})
     render.write(_now(), n_sessions=len(lg.done_paths()), n_projects=n_projects)

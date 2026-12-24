@@ -19,5 +19,5 @@ def test_synth_merges_pairs_returned_by_model(home, monkeypatch):
     ids = {p.id for p in patterns_store.all()}
     assert ids == {"pwsh-vs-bash"}
     survivor = patterns_store.get("pwsh-vs-bash")
-    assert survivor.occurrences == 4                 # 2 + 2 combined
+    assert survivor.occurrences == 2                 # both saw s1 and s2: 2 distinct sessions
     assert paths.insights_path().exists()            # narrative re-rendered
