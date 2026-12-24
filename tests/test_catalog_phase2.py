@@ -26,4 +26,4 @@ def test_catalog_entries_carry_applied_flag_and_rule_scope(home):
     patterns_store.save(_p("ruled", 5, "2026-06-15T00:00:00Z", applied_at="2026-06-02T00:00:00Z"))
     by_id = {c["id"]: c for c in catalog.build(top_k=10, now=NOW)}
     assert by_id["plain"]["applied"] is False and by_id["plain"]["rule_scope"] is None
-    assert by_id["ruled"]["applied"] is True and by_id["ruled"]["rule_scope"] == "claude-code"
+    assert by_id["ruled"]["applied"] is True and by_id["ruled"]["rule_scope"] == ["claude-code"]

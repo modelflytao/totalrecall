@@ -13,8 +13,8 @@ something is "recurring" — recurrence is computed downstream by accumulation.
 - `session`: { session_id, tool, turns:[{idx,role,text,tool_name,tool_status}], events:[...], stats:{...} }
   - `tool` is the ecosystem the session ran in: `claude-code`, `codex` or `opencode`
 - `catalog`: [{ id, category, description, applied, rule_scope }]  ← known patterns
-  - `applied: true` means the user has a live CLAUDE.md rule for that pattern
-  - `rule_scope` is the only tool in which that rule is readable (`claude-code`)
+  - `applied: true` means the user has a live rule for that pattern
+  - `rule_scope` lists the tools in which that rule is readable, e.g. `["claude-code", "codex"]`
 - `user_rules` (Claude Code sessions only): the user's current global CLAUDE.md, for judging
   `rule-violation`. Absent means this session could not see any such rules.
 
@@ -45,7 +45,7 @@ entry's `id`. Otherwise leave `pattern_id` null and propose a stable kebab-case 
 
 For entries with `applied: true`, reuse the id ONLY when the behaviour genuinely matches
 the entry's description — not merely a neighbouring behaviour. Reusing an applied id
-counts as "the rule failed", so be strict. If `session.tool` differs from the entry's
+counts as "the rule failed", so be strict. If `session.tool` is not in the entry's
 `rule_scope`, the rule was never visible to this session; you may still reuse the id for
 a genuine match (downstream filters by tool), but do not describe it as a rule violation.
 

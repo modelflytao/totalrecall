@@ -20,16 +20,28 @@ def strength(p: Pattern, now: datetime) -> float:
     return p.occurrences * recency * (p.severity / 5.0)
 
 
-# Applied rules live in ~/.claude/totalrecall-rules.md, which is read by Claude Code
-# main sessions. Recurrences in Codex/OpenCode are structurally unreachable by the rule.
+# Rules are drafted for ~/.claude/totalrecall-rules.md, which is read by Claude Code main
+# sessions. A copy may also go to Codex's AGENTS.md (see rule_targets); OpenCode has none.
 # Sub-agent transcripts ("claude-code-subagent") are excluded too: they are no longer
 # analyzed (reconcile skips them) and the forensic review found rule adherence there
 # near zero, so legacy sub-agent evidence must not drive a verdict either.
 REACHABLE_TOOL = "claude-code"
+CODEX_TOOL = "codex"
 MIN_INEFFECTIVE_RECURRENCES = 2   # need >=2 distinct reachable sessions before condemning
 
 
-def reachable_sessions(p: Pattern, after: str | None = None) -> set[str]:
+def rule_targets(p: Pattern) -> dict[str, str]:
+    """Tools in which the applied rule is readable -> since when."""
+    targets = {REACHABLE_TOOL: p.applied_at, CODEX_TOOL: p.codex_applied_at}
+    return {tool: at for tool, at in targets.items() if at}
+
+
+def recurrences(p: Pattern) -> dict[str, set[str]]:
+    """Per tool, the sessions in which the friction came back after that tool got the rule."""
+    return {tool: reachable_sessions(p, after=at, tool=tool) for tool, at in rule_targets(p).items()}
+
+
+def reachable_sessions(p: Pattern, after: str | None = None, tool: str = REACHABLE_TOOL) -> set[str]:
     """Distinct sessions in which a managed rule could have been read, optionally only
     those whose evidence timestamp is later than `after` (e.g. the rule's applied_at).
     Evidence without a timestamp is excluded when `after` is given: it cannot be
@@ -37,7 +49,7 @@ def reachable_sessions(p: Pattern, after: str | None = None) -> set[str]:
     at = _parse(after) if after else None
     out = set()
     for e in p.evidence:
-        if e.tool != REACHABLE_TOOL:
+        if e.tool != tool:
             continue
         if at is not None and not (e.ts and _parse(e.ts) > at):
             continue
@@ -59,9 +71,10 @@ def derive_status(p: Pattern, now: datetime, resolved_after_days: int = 14) -> s
     if p.applied_at:
         if p.verdict_override == "waived":
             return "waived"                   # forensic/human override of a machine misjudgment
-        reachable = reachable_sessions(p, after=p.applied_at)
+        reachable = set().union(*recurrences(p).values())
+        newest = max(rule_targets(p).values(), key=_parse)   # the clean window restarts for a new tool
         if len(reachable) >= MIN_INEFFECTIVE_RECURRENCES:
             return "ineffective"              # re-derived each render; no longer permanently sticky
-        if not reachable and _days_since(p.applied_at, now) >= resolved_after_days:
+        if not reachable and _days_since(newest, now) >= resolved_after_days:
             return "resolved"
     return "fading" if _days_since(p.last_seen, now) > FADING_DAYS else "active"

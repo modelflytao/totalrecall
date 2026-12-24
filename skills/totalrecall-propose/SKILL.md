@@ -20,9 +20,11 @@ sample of their CLAUDE.md style. Draft ONE concise rule that would prevent this 
 
 ## Where the rule lands (reachability — read this first)
 The rule is written to `~/.claude/totalrecall-rules.md`, which is imported by the user's
-global CLAUDE.md. It is NOT seen by Codex or OpenCode at all. Sub-agents / workflow agents
+global CLAUDE.md. A copy can go to Codex's AGENTS.md (see `codex_rule_text`); OpenCode never
+sees it. Sub-agents / workflow agents
 spawned inside Claude Code may receive it, but forensic review found they rarely honour
-reminder-style rules, and only the **Claude Code main session** counts toward verification.
+reminder-style rules, so for Claude Code only the **Claude Code main session** counts toward
+verification.
 Therefore:
 - If the friction is really a sub-agent or orchestration-layer behaviour, say so in
   `rationale` and phrase the rule as an instruction for the MAIN session (e.g. "when
@@ -47,8 +49,15 @@ Therefore:
   it, set `rule_text` to "" (empty).
 - `target_file` is always "~/.claude/totalrecall-rules.md" for this version.
 
+## The Codex copy (`codex_rule_text`)
+Codex runs in a different ecosystem: it has no Read, Edit, Grep, Glob, WebFetch or Skill tool.
+It works through its shell and `apply_patch`, and loads a skill by reading its `SKILL.md`.
+- If the rule holds there word for word, repeat `rule_text`.
+- If only the wording is Claude-specific, restate it without Claude-only tool names.
+- If the friction cannot occur there, or the rule would be wrong there, use "".
+
 ## Output
 Output ONLY a JSON object (no prose, no code fences):
 ```
-{ "rule_text": "<the rule, or empty string>", "rationale": "<one sentence why>", "target_file": "~/.claude/totalrecall-rules.md" }
+{ "rule_text": "<the rule, or empty string>", "codex_rule_text": "<the rule for Codex, or empty string>", "rationale": "<one sentence why>", "target_file": "~/.claude/totalrecall-rules.md" }
 ```

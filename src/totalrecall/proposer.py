@@ -6,7 +6,7 @@ from pathlib import Path
 from . import patterns_store, proposals_store, paths, config, orchestrator
 from .strength import strength, reachable_count
 from .proposals_store import Proposal
-from .applier import normalize_rule_text
+from .applier import codex_file, normalize_rule_text
 
 SKILL_PATH = Path(__file__).resolve().parent.parent.parent / "skills" / "totalrecall-propose" / "SKILL.md"
 
@@ -104,9 +104,16 @@ def _tools_line(pat) -> str:
     return ", ".join(f"{k}×{v}" for k, v in evidence_tools(pat).items())
 
 
+def _codex_line(prop) -> str:
+    if prop.codex_rule_text in (None, prop.rule_text):
+        return "Codex: 写入相同规则"
+    return f"Codex: 改写为 {prop.codex_rule_text}" if prop.codex_rule_text else "Codex: 不写入"
+
+
 def _render_md(props: list, skipped: list | None = None) -> None:
     lines = ["# TotalRecall — 规则提案 (proposals)", ""]
     drafted = [p for p in props if p.status == "drafted"]
+    to_codex = codex_file(config.load()) is not None
     if not drafted:
         lines.append("_(暂无待批提案)_")
     for p in drafted:
@@ -114,6 +121,8 @@ def _render_md(props: list, skipped: list | None = None) -> None:
         lines.append("```")
         lines.append(p.rule_text)
         lines.append("```")
+        if to_codex:
+            lines.append(_codex_line(p))
         lines.append(f"依据: {p.rationale}")
         pat = patterns_store.get(p.pattern_id)
         if pat is not None and pat.evidence:
@@ -121,7 +130,7 @@ def _render_md(props: list, skipped: list | None = None) -> None:
         lines.append(f"应用: `totalrecall apply {p.id}`  ·  拒绝: `totalrecall reject {p.id}`")
         lines.append("")
     if skipped:
-        lines.append("## 跳过 — 规则不可达 (复发主要在 Codex/OpenCode/子代理, CLAUDE.md 规则管不到)")
+        lines.append("## 跳过 — Claude Code 主会话中复发不足 (是否起草只看 Claude Code 的复发)")
         for pat in skipped:
             lines.append(f"- {pat.id} (×{pat.occurrences}) · 证据来源: {_tools_line(pat)}"
                          f" · 规则可达会话 {reachable_occurrences(pat)}")
@@ -141,11 +150,13 @@ def propose(top_n: int, min_occ: int, now: datetime, model: str,
         rule_text = normalize_rule_text(draft.get("rule_text") or "")
         if not rule_text:
             continue                          # skill says already-covered -> skip
+        codex_text = draft.get("codex_rule_text")
         prop = Proposal(
             id=f"p-{pat.id}", pattern_id=pat.id,
             target_file=draft.get("target_file", cfg.rules_file),
             rule_text=rule_text, rationale=draft.get("rationale", ""),
             status="drafted", created_at=now.isoformat(),
+            codex_rule_text=normalize_rule_text(codex_text) if isinstance(codex_text, str) else None,
         )
         proposals_store.upsert(prop)
         created += 1

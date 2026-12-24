@@ -64,10 +64,10 @@ def merged_dir() -> Path:
     return state_dir() / "patterns-merged"
 
 
-def write_atomic(path: Path, text: str) -> None:
+def write_atomic(path: Path, text: str, newline: str | None = None) -> None:
     """Replace `path` in one step, so a killed process never leaves half a file behind."""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(text, encoding="utf-8")
+    tmp.write_text(text, encoding="utf-8", newline=newline)
     for attempt in range(5):
         try:
             os.replace(tmp, path)

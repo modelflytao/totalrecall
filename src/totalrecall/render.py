@@ -1,7 +1,7 @@
 from __future__ import annotations
 from datetime import datetime
 from . import patterns_store, paths, config
-from .strength import strength, derive_status as _derive_status
+from .strength import strength, recurrences, rule_targets, derive_status as _derive_status
 
 
 def write(now: datetime, n_sessions: int, n_projects: int) -> None:
@@ -74,6 +74,9 @@ def write(now: datetime, n_sessions: int, n_projects: int) -> None:
             lines.append(f"### {head} ({len(ps)})")
             for p in ps:
                 lines.append(f"- **{p.title}** — 规则: {p.applied_rule or '(?)'}")
+                since = rule_targets(p)
+                lines.append("  · 应用后复发: " + " · ".join(
+                    f"{tool}×{len(sids)} (自 {since[tool][:10]})" for tool, sids in recurrences(p).items()))
                 if key == "ineffective":
                     tools: dict[str, int] = {}
                     for e in p.evidence:

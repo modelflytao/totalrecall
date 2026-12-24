@@ -95,7 +95,7 @@ totalrecall worker (单实例锁, crash-safe 队列)
 | `totalrecall sync-opencode` | 把 OpenCode 的 SQLite 库**只读**导出成缓存文件(供分析;`sources.opencode` 启用时用) |
 | `totalrecall hook` | SessionEnd hook 入口(读 stdin 的 hook 负载;由 Claude Code 调用,一般不手动跑) |
 | `totalrecall propose` | (Phase 2)为 top 反复摩擦起草 CLAUDE.md 规则 → `proposals.md` |
-| `totalrecall apply <id...>` | (Phase 2)把指定提案写进受管 rules 文件 + CLAUDE.md `@import`,并记 `applied_at` |
+| `totalrecall apply <id...>` | (Phase 2)把指定提案写进受管 rules 文件 + CLAUDE.md `@import`;启用 Codex 时同时写进 Codex 的 `AGENTS.md`。记 `applied_at` / `codex_applied_at` |
 | `totalrecall reject <id...>` | (Phase 2)拒绝提案(proposer 不再重提) |
 | `totalrecall proposals` | (Phase 2)列出所有提案及状态 |
 
@@ -126,6 +126,7 @@ propose_min_occ     = 3                  # 候选模式的最少出现次数
 resolved_after_days = 14                 # 应用规则后多少天无复发 → 判定 resolved
 rules_file = "~/.claude/totalrecall-rules.md"   # 受管规则文件
 claude_md  = "~/.claude/CLAUDE.md"              # 注入 @import 的目标
+codex_agents_md = "~/.codex/AGENTS.md"          # 规则的 Codex 副本(仅 sources.codex = true 时写;"" 关闭)
 ```
 
 ---
@@ -161,18 +162,22 @@ totalrecall proposals          # 查看所有提案状态
 - 规则写进**独立受管文件** `~/.claude/totalrecall-rules.md`(按 `<!-- pattern: id -->` 标记,幂等)。
 - 在 `~/.claude/CLAUDE.md` 末尾加**一行** `@totalrecall-rules.md`(首次注入前先备份)。
 - 你的 CLAUDE.md 正文不被改动;删文件 + 删那行 import 即完全回退。
-- 在该 Pattern 记 `applied_at`。
+- `sources.codex = true` 且 `~/.codex` 存在时,同一条规则也写进 `~/.codex/AGENTS.md` 的 `TOTALRECALL-RULES` 标记块
+  (先备份为 `AGENTS.md.bak-totalrecall`;标记块以外的内容不动)。Codex 的工具与 Claude Code 不同,因此提案可带
+  Codex 专用措辞,或注明不写入;`proposals.md` 每条提案的 `Codex:` 一行会写明。
+- 在该 Pattern 记 `applied_at`;写入 Codex 的另记 `codex_applied_at`。
 
-**规则可达范围(重要):** 受管规则文件经全局 CLAUDE.md 导入,由 **Claude Code 会话**读取;Codex 与 OpenCode
-看不到它。Claude Code 派生的子代理虽能收到 CLAUDE.md,但取证发现其对提醒式规则的遵从接近零,且子代理 transcript
-已不再被分析,因此验证范围只算 **Claude Code 主会话**(`tool=claude-code`)。`propose` 只为"规则可达的复发"
+**规则可达范围(重要):** 受管规则文件经全局 CLAUDE.md 导入,由 **Claude Code 会话**读取;Codex 读的是
+`AGENTS.md` 里的副本;OpenCode 两者都看不到。Claude Code 派生的子代理虽能收到 CLAUDE.md,但取证发现其对提醒式规则的遵从接近零,且子代理 transcript
+已不再被分析,因此验证范围是 **Claude Code 主会话**,以及规则写入之后的 **Codex 会话**。是否起草仍只看 Claude Code 的复发
 (≥ `propose_min_occ` 个不同 Claude Code 会话;无证据记录的旧模式按原始计数)起草;`proposals.md` 每条提案下方列出
-证据来源分布(如 `claude-code×55, codex×36`)与可达会话数,末尾列出因不可达而跳过的模式,便于取舍。
+证据来源分布(如 `claude-code×55, codex×36`)与可达会话数,末尾列出因 Claude Code 中复发不足而跳过的模式,便于取舍。
 
 **闭环验证**(随后续会话自动发生,每次渲染时重新判定,显示在 insights.md 的"🔧 Phase 2 — 已应用规则的效果"):
-- 应用后 `resolved_after_days` 天内、在**可达会话**(Claude Code)中**无复发** → ✅ **已解决**
+- 应用后 `resolved_after_days` 天内、在**可达会话**中**无复发** → ✅ **已解决**(规则后来才写入 Codex 的,从那天重新计算)
 - 应用后在 **≥2 个不同**可达会话中复发 → ⚠️ **修复无效**(附复发来源工具与会话 ID,可人工核查);
-  仅 Codex/OpenCode 复发或仅 1 次复发**不**构成无效
+  两个工具各从自己写入规则的那天起计,复发合并计算;OpenCode 复发、规则写入 Codex 之前的 Codex 复发、或仅 1 次复发**不**构成无效
+- 每条规则下的"应用后复发"按工具分列会话数与起算日
 - 期间 → ⏳ **已应用待验证**
 - 人工/取证复核后撤销机器判定 → 🔬 **已复核·撤销无效判定**(在模式 JSON 上设 `verdict_override = "waived"` 与 `override_reason`)
 

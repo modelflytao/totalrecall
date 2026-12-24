@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 from .proposals_store import Proposal
-from . import patterns_store, proposals_store
+from . import paths, patterns_store, proposals_store
 from .locking import try_worker_lock
 from .strength import reachable_count
 
@@ -40,6 +40,40 @@ def write_rule(rules_path, prop: Proposal, occ: int, last: str) -> bool:
     return True
 
 
+CODEX_BEGIN, CODEX_END = "<!-- BEGIN TOTALRECALL-RULES -->", "<!-- END TOTALRECALL-RULES -->"
+
+
+def codex_file(cfg) -> Path | None:
+    """Codex's global AGENTS.md, or None when rules should not be written for Codex."""
+    if not (cfg.sources.get("codex") and cfg.codex_agents_md):
+        return None
+    path = Path(os.path.expanduser(cfg.codex_agents_md))
+    return path.resolve() if path.parent.is_dir() else None
+
+
+def write_codex_rule(path: Path, pattern_id: str, rule_text: str) -> bool:
+    """Add a rule to our block in AGENTS.md (Codex has no @import, so it must be inline).
+    Everything outside the block, line endings included, is left as it is."""
+    old = path.read_bytes().decode("utf-8") if path.exists() else ""
+    if (old.count(CODEX_BEGIN), old.count(CODEX_END)) not in ((0, 0), (1, 1)):
+        raise RuntimeError(f"{path}: damaged TOTALRECALL-RULES block; repair or remove it, then retry")
+    if _marker(pattern_id) in old:
+        return False
+    rule = f"{_marker(pattern_id)}\n- {normalize_rule_text(rule_text)}\n\n"
+    eol = "\r\n" if "\r\n" in old else "\n"
+    if CODEX_END in old:
+        head, tail = old.split(CODEX_END)
+        new = head + rule.replace("\n", eol) + CODEX_END + tail
+    else:
+        block = f"{CODEX_BEGIN}\n## TotalRecall 协作规则\n\n{rule}{CODEX_END}\n"
+        gap = "" if not old else "\n" if old.endswith("\n") else "\n\n"
+        new = old + (gap + block).replace("\n", eol)
+    if old:
+        path.with_name(path.name + ".bak-totalrecall").write_bytes(old.encode("utf-8"))
+    paths.write_atomic(path, new, newline="")
+    return True
+
+
 def ensure_import(claude_md_path, rules_filename: str) -> bool:
     """Add a one-time `@<rules_filename>` import to CLAUDE.md (backed up). No-op if present."""
     claude_md_path = Path(claude_md_path)
@@ -57,10 +91,11 @@ def ensure_import(claude_md_path, rules_filename: str) -> bool:
 
 
 def apply(ids, cfg, now: datetime) -> int:
-    """Apply drafted proposals: write rule, inject import, record on Pattern.
+    """Apply drafted proposals: write rule (also for Codex), inject import, record on Pattern.
     Acquires the worker lock to avoid racing the background worker's pattern writes."""
     rules_path = Path(os.path.expanduser(cfg.rules_file))
     claude_md = Path(os.path.expanduser(cfg.claude_md))
+    codex = codex_file(cfg)
     applied = 0
     with try_worker_lock() as got:
         if not got:
@@ -74,6 +109,10 @@ def apply(ids, cfg, now: datetime) -> int:
                 prop.status = "stale"
                 proposals_store.upsert(prop)
                 continue
+            codex_rule = prop.rule_text if prop.codex_rule_text is None else prop.codex_rule_text
+            if codex and codex_rule:             # first: it is the write that can refuse
+                write_codex_rule(codex, prop.pattern_id, codex_rule)
+                pat.codex_applied_at = now.isoformat()
             # record the count the rule can actually address (reachable sessions), matching proposals.md
             write_rule(rules_path, prop, occ=reachable_count(pat), last=pat.last_seen[:10])
             ensure_import(claude_md, rules_path.name)
