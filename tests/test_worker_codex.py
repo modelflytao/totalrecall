@@ -25,7 +25,8 @@ def test_worker_processes_codex_via_for_path(home, monkeypatch, tmp_path):
     cf = cdir / "rollout-x.jsonl"; cf.write_text(src, encoding="utf-8")
     queue.enqueue(str(cf))
     monkeypatch.setattr(worker.orchestrator, "analyze", _fake_analyze)
-    worker.run_once()
+    monkeypatch.setattr(worker.reconcile, "run", lambda: 0)   # don't scan real ~/.claude
+    worker.run()
     # the codex session was parsed by CodexAdapter (tool=codex) and merged
     p = patterns_store.get("s-codex")
     assert p is not None and p.evidence[0].tool == "codex"

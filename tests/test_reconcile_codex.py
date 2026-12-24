@@ -1,3 +1,4 @@
+from helpers import drain
 from totalrecall import reconcile, queue, paths
 
 def test_codex_scanned_when_enabled(home, tmp_path, monkeypatch):
@@ -7,7 +8,7 @@ def test_codex_scanned_when_enabled(home, tmp_path, monkeypatch):
     f = cdx / "rollout-x.jsonl"; f.write_text("x", encoding="utf-8")
     monkeypatch.setattr(reconcile, "codex_sessions_dir", lambda: tmp_path / "codex" / "sessions")
     n = reconcile.run(recent_seconds=0)
-    assert str(f) in set(queue.drain())
+    assert str(f) in set(drain())
     assert n == 1
 
 def test_codex_not_scanned_when_disabled(home, tmp_path, monkeypatch):

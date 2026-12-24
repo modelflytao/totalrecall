@@ -1,3 +1,4 @@
+from helpers import by_status
 from totalrecall import proposals_store, paths
 from totalrecall.proposals_store import Proposal
 
@@ -17,8 +18,8 @@ def test_all_and_by_status(home):
     proposals_store.upsert(_prop("p-a", "drafted"))
     proposals_store.upsert(_prop("p-b", "rejected"))
     assert {p.id for p in proposals_store.all()} == {"p-a", "p-b"}
-    assert [p.id for p in proposals_store.by_status("drafted")] == ["p-a"]
-    assert proposals_store.rejected_pattern_ids() == {"pwsh"}  # p-b rejected -> pattern pwsh
+    assert [p.id for p in by_status("drafted")] == ["p-a"]
+    assert [p.id for p in by_status("rejected")] == ["p-b"]
 
 def test_upsert_overwrites_same_id(home):
     paths.ensure_dirs()

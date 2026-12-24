@@ -22,22 +22,6 @@ def size() -> int:
     return len(list(paths.queue_dir().glob("*.job"))) if paths.queue_dir().exists() else 0
 
 
-def drain() -> list[str]:
-    """Return queued paths (FIFO by mtime) and remove their job files.
-
-    NOT crash-safe (removes all jobs before they are processed). The worker uses
-    claim_next()/complete() instead; drain() is kept for simple/batch callers.
-    """
-    if not paths.queue_dir().exists():
-        return []
-    jobs = sorted(paths.queue_dir().glob("*.job"), key=lambda p: p.stat().st_mtime)
-    out = []
-    for j in jobs:
-        out.append(j.read_text(encoding="utf-8"))
-        j.unlink()
-    return out
-
-
 def claim_next():
     """Return (job_file, transcript_path) for the oldest job WITHOUT deleting it,
     or None if the queue is empty. Caller MUST call complete(job_file) only after

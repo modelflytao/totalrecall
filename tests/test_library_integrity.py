@@ -2,6 +2,7 @@
 import json
 import pytest
 from datetime import datetime, timezone
+from helpers import index_ids
 from totalrecall import (merger, patterns_store, paths, synth, config, render, hookinstall,
                          ledger, catalog)
 from totalrecall.models import Pattern, Evidence, Finding
@@ -67,7 +68,7 @@ def test_synth_archives_merged_patterns_instead_of_destroying_them(home):
     patterns_store.save(_p("dup", [_ev("s2", "b")]))
     synth._merge_into("keep", "dup")
     assert json.loads((paths.merged_dir() / "dup.json").read_text(encoding="utf-8"))["id"] == "dup"
-    assert patterns_store.index_ids() == ["keep"]
+    assert index_ids() == ["keep"]
 
 
 # --- merger ----------------------------------------------------------------------------
@@ -97,12 +98,12 @@ def test_chinese_findings_mentioning_the_same_turn_number_stay_separate(home):
 def test_unknown_pattern_id_is_used_as_the_slug(home):
     paths.ensure_dirs()
     merger.merge([_f(pattern_id="merged-away-id", desc="某个问题")], now="2026-06-10T00:00:00Z")
-    assert patterns_store.index_ids() == ["merged-away-id"]
+    assert index_ids() == ["merged-away-id"]
 
 def test_model_supplied_slug_cannot_leave_the_patterns_dir(home):
     paths.ensure_dirs()
     merger.merge([_f(slug="../../evil/x:y")], now="2026-06-10T00:00:00Z")
-    assert patterns_store.index_ids() == ["evil-x-y"]
+    assert index_ids() == ["evil-x-y"]
 
 
 def test_merge_reads_the_library_once_per_batch(home, monkeypatch):
@@ -115,7 +116,7 @@ def test_merge_reads_the_library_once_per_batch(home, monkeypatch):
     monkeypatch.setattr(patterns_store, "all", counting)
     merger.merge([_f(slug=f"slug-{i}", desc=f"{i}" * 30, h=str(i)) for i in range(5)],
                  now="2026-06-10T00:00:00Z")
-    assert calls["n"] == 1 and len(patterns_store.index_ids()) == 5
+    assert calls["n"] == 1 and len(index_ids()) == 5
 
 
 # --- render / catalog ------------------------------------------------------------------

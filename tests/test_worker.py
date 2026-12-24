@@ -23,7 +23,8 @@ def test_process_one_updates_patterns_and_ledger(home, monkeypatch):
     p = _write_session(home, "s1")
     queue.enqueue(str(p))
     monkeypatch.setattr(worker.orchestrator, "analyze", _fake_analyze)
-    worker.run_once()
+    monkeypatch.setattr(worker.reconcile, "run", lambda: 0)   # don't scan real ~/.claude
+    worker.run()
     assert patterns_store.get("pwsh-vs-bash").occurrences == 1
     assert ledger.Ledger.load().is_new(p) is False
     assert paths.insights_path().exists()

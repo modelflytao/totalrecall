@@ -1,3 +1,4 @@
+from helpers import drain
 from totalrecall import queue, paths
 
 def test_enqueue_dequeue_fifo(home):
@@ -5,7 +6,7 @@ def test_enqueue_dequeue_fifo(home):
     queue.enqueue("/a.jsonl")
     queue.enqueue("/b.jsonl")
     assert queue.size() == 2
-    items = queue.drain()
+    items = drain()
     assert items == ["/a.jsonl", "/b.jsonl"]
     assert queue.size() == 0
 

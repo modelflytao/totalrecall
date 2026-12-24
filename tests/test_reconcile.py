@@ -1,3 +1,4 @@
+from helpers import drain
 from totalrecall import reconcile, ledger, queue, paths
 
 
@@ -22,7 +23,7 @@ def test_enqueues_unseen_skips_done_and_analysis(home, tmp_path, monkeypatch):
     monkeypatch.setattr(reconcile, "claude_projects_dir", lambda: projects)
 
     n = reconcile.run(recent_seconds=0)   # don't skip fresh test files
-    queued = set(queue.drain())
+    queued = set(drain())
     assert str(new) in queued
     assert str(done) not in queued
     assert str(skip) not in queued
@@ -43,7 +44,7 @@ def test_pending_session_not_reenqueued_until_backoff_elapses(home, tmp_path, mo
     assert reconcile.run(recent_seconds=0, now=t0 + timedelta(minutes=5)) == 0
     assert queue.size() == 0
     assert reconcile.run(recent_seconds=0, now=t0 + timedelta(hours=1)) == 1
-    assert str(f) in queue.drain()
+    assert str(f) in drain()
 
 
 def test_sweeps_pending_entries_whose_transcript_vanished(home, tmp_path, monkeypatch):

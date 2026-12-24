@@ -1,3 +1,4 @@
+from helpers import index_ids
 from totalrecall import patterns_store, paths
 from totalrecall.models import Pattern, Evidence
 
@@ -18,4 +19,4 @@ def test_all_and_index(home):
     patterns_store.save(_p("beta"))
     ids = {p.id for p in patterns_store.all()}
     assert ids == {"alpha", "beta"}
-    assert set(patterns_store.index_ids()) == {"alpha", "beta"}
+    assert set(index_ids()) == {"alpha", "beta"}

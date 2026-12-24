@@ -41,13 +41,6 @@ def all() -> list[Pattern]:
     return out
 
 
-def index_ids() -> list[str]:
-    fp = paths.patterns_index_path()
-    if not fp.exists():
-        return []
-    return json.loads(fp.read_text(encoding="utf-8")).get("ids", [])
-
-
 def _rebuild_index() -> None:
     # file name == id, so listing is enough (this used to re-parse the whole library per save)
     ids = sorted(fp.stem for fp in paths.patterns_dir().glob("*.json") if fp.name != "index.json")

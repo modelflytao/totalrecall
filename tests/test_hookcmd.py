@@ -1,4 +1,5 @@
 import io, json
+from helpers import drain
 from totalrecall import hookcmd, queue, paths
 
 def test_hook_enqueues_transcript_path(home, monkeypatch):
@@ -7,7 +8,7 @@ def test_hook_enqueues_transcript_path(home, monkeypatch):
     payload = json.dumps({"transcript_path": "/x/s1.jsonl", "session_id": "s1"})
     rc = hookcmd.handle(stdin=io.StringIO(payload), env={})
     assert rc == 0
-    assert "/x/s1.jsonl" in queue.drain()
+    assert "/x/s1.jsonl" in drain()
 
 def test_hook_skips_when_analysis_marker_set(home, monkeypatch):
     paths.ensure_dirs()

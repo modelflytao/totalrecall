@@ -38,11 +38,3 @@ def upsert(prop: Proposal) -> None:
     data = _load_raw()
     data[prop.id] = asdict(prop)
     paths.write_atomic(paths.proposals_path(), json.dumps(data, indent=2, ensure_ascii=False))
-
-
-def by_status(status: str) -> list[Proposal]:
-    return [p for p in all() if p.status == status]
-
-
-def rejected_pattern_ids() -> set[str]:
-    return {p.pattern_id for p in all() if p.status == "rejected"}

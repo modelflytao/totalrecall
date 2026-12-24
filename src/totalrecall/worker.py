@@ -65,13 +65,6 @@ class Breaker:
         return self.failures >= self.LIMIT
 
 
-def run_once() -> None:
-    cfg = config.load()
-    for path in queue.drain():
-        process_path(path, cfg)
-    _refresh(cfg)
-
-
 def _refresh(cfg: config.Config) -> None:
     lg = ledger.Ledger.load()
     render.write(_now(), n_sessions=len(lg.done_paths()), n_projects=_count_projects(lg))

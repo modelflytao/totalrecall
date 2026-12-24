@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timezone
+from helpers import by_status
 from totalrecall import proposer, patterns_store, proposals_store, paths
 from totalrecall.models import Pattern
 
@@ -21,7 +22,7 @@ def test_propose_creates_proposal_and_md(home):
                               "target_file": "~/.claude/totalrecall-rules.md"})
     n = proposer.propose(top_n=10, min_occ=3, now=NOW, model="m", runner=runner)
     assert n == 1
-    props = proposals_store.by_status("drafted")
+    props = by_status("drafted")
     assert len(props) == 1 and props[0].rule_text == "Use PowerShell on Windows."
     assert props[0].pattern_id == "pwsh"
     md = paths.proposals_md_path().read_text(encoding="utf-8")
@@ -33,7 +34,7 @@ def test_empty_rule_text_is_skipped(home):
     runner = _runner_returns({"rule_text": "", "rationale": "already covered",
                               "target_file": "~/.claude/totalrecall-rules.md"})
     n = proposer.propose(top_n=10, min_occ=3, now=NOW, model="m", runner=runner)
-    assert n == 0 and proposals_store.by_status("drafted") == []
+    assert n == 0 and by_status("drafted") == []
 
 def _with_evidence(p, tools):
     from totalrecall.models import Evidence
@@ -80,7 +81,7 @@ def test_rule_text_copied_in_managed_file_format_is_normalised(home):
     runner = _runner_returns({"rule_text": "- Use PowerShell on Windows.\n  _(TotalRecall: 反复 14 次 · 最近 2026-09-05)_",
                               "rationale": "x", "target_file": "f"})
     proposer.propose(top_n=10, min_occ=3, now=NOW, model="m", runner=runner)
-    assert proposals_store.by_status("drafted")[0].rule_text == "Use PowerShell on Windows."
+    assert by_status("drafted")[0].rule_text == "Use PowerShell on Windows."
 
 def test_does_not_redraft_existing(home):
     paths.ensure_dirs()
