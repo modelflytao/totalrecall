@@ -27,7 +27,7 @@ def load() -> Config:
     p = paths.config_path()
     if not p.exists():
         return cfg
-    data = tomllib.loads(p.read_text(encoding="utf-8"))
+    data = tomllib.loads(p.read_text(encoding="utf-8-sig"))
     models = data.get("models", {})
     cfg.extract_model = models.get("extract", cfg.extract_model)
     cfg.synth_model = models.get("synth", cfg.synth_model)

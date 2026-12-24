@@ -13,9 +13,13 @@ def claude_settings_path() -> Path:
 def _load_settings(p: Path) -> dict:
     if p.exists():
         try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            return {}
+            data = json.loads(p.read_text(encoding="utf-8-sig") or "{}")
+        except json.JSONDecodeError as e:
+            # never fall back to {}: writing that back would erase the user's settings
+            raise RuntimeError(f"{p} is not valid JSON ({e}); fix it, then rerun `totalrecall init`") from e
+        if not isinstance(data, dict):
+            raise RuntimeError(f"{p} does not contain a JSON object; left unchanged")
+        return data
     return {}
 
 
@@ -33,9 +37,12 @@ def install_hook() -> None:
     data = _load_settings(p)
     hooks = data.setdefault("hooks", {})
     session_end = hooks.setdefault("SessionEnd", [])
-    if not _already_installed(session_end):
-        session_end.append({"hooks": [{"type": "command", "command": HOOK_COMMAND}]})
-    p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    if _already_installed(session_end):
+        return
+    if p.exists():
+        p.with_name(p.name + ".bak-totalrecall").write_bytes(p.read_bytes())
+    session_end.append({"hooks": [{"type": "command", "command": HOOK_COMMAND}]})
+    p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def scaffold_state() -> None:
