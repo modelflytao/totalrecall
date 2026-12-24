@@ -1,5 +1,7 @@
 from __future__ import annotations
 import os
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -55,6 +57,36 @@ def opencode_cache_dir() -> Path:
 
 def opencode_sync_path() -> Path:
     return state_dir() / "opencode-sync.json"
+
+
+def merged_dir() -> Path:
+    """Patterns that synth folded into another one (kept so a bad merge can be undone)."""
+    return state_dir() / "patterns-merged"
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Replace `path` in one step, so a killed process never leaves half a file behind."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    for attempt in range(5):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:          # Windows: a reader briefly holds the target open
+            if attempt == 4:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
+def log(message: str) -> None:
+    """Append one timestamped line to the log. Never raises."""
+    try:
+        state_dir().mkdir(parents=True, exist_ok=True)
+        with log_path().open("a", encoding="utf-8") as fh:
+            fh.write(f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} {message}\n")
+    except Exception:
+        pass
 
 
 def ensure_dirs() -> None:

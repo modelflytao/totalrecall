@@ -13,6 +13,7 @@ class Turn:
     tool_status: Optional[str] = None   # "ok" | "error"
     is_meta: bool = False
     is_sidechain: bool = False
+    file_path: Optional[str] = None     # edited file, kept apart from the shortened `text`
 
 
 @dataclass
@@ -102,12 +103,25 @@ def pattern_to_dict(p: Pattern) -> dict:
     return asdict(p)
 
 
+def distinct_sessions(evidence: list[Evidence]) -> int:
+    return len({e.session_id for e in evidence})
+
+
+def _occurrences(stored: int, evidence: list[Evidence]) -> int:
+    """occurrences means distinct sessions. Older synth merges counted one per snippet;
+    take those duplicates back out. Counts that exceed the evidence (legacy) keep the excess."""
+    if stored < len(evidence):
+        return stored                    # already corrected once
+    return stored - (len(evidence) - distinct_sessions(evidence))
+
+
 def pattern_from_dict(d: dict) -> Pattern:
+    evidence = [evidence_from_dict(e) for e in d.get("evidence", [])]
     return Pattern(
         id=d["id"], title=d["title"], category=d["category"], source=d["source"],
         description=d["description"], first_seen=d["first_seen"], last_seen=d["last_seen"],
-        occurrences=int(d["occurrences"]), severity=int(d.get("severity", 1)),
-        evidence=[evidence_from_dict(e) for e in d.get("evidence", [])],
+        occurrences=_occurrences(int(d["occurrences"]), evidence),
+        severity=int(d.get("severity", 1)), evidence=evidence,
         status=d.get("status", "active"), phase2_hint=d.get("phase2_hint"),
         applied_at=d.get("applied_at"), applied_rule=d.get("applied_rule"),
         verdict_override=d.get("verdict_override"), override_reason=d.get("override_reason"),
