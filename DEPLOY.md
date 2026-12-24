@@ -47,7 +47,7 @@ totalrecall --help    # 或: python -m totalrecall.cli --help
 python -m pip install pytest
 python -m pytest -q
 ```
-预期:`190 passed`(或更多)。全绿表示安装正确。
+预期:`267 passed`(或更多)。全绿表示安装正确。
 
 ---
 
@@ -95,13 +95,13 @@ totalrecall status
 
 ```toml
 [models]
-extract = "claude-sonnet-4-6"            # 单会话分析模型(质量优先)
-                                         # 批量回填省钱可临时改: "claude-haiku-4-5-20251001"
-synth   = "claude-sonnet-4-6"
+extract = "claude-sonnet-5-6"            # 单会话分析模型(质量优先)
+                                         # 批量回填省钱可临时改: "claude-haiku-5-5"
+synth   = "claude-sonnet-5-6"
 
 [limits]
 max_input_tokens       = 12000           # 单次喂模型的最大 token(超长会话优先保留用户发言与报错)
-synth_every_n_sessions = 25              # 每 N 次分析自动 synth 合并(回填时可设 99999 关掉)
+synth_every_n_sessions = 0               # 每 N 次分析自动 synth 合并(0 关闭)
 
 [sources]
 claude_code = true                       # 扫 ~/.claude/projects
@@ -116,7 +116,7 @@ opencode    = false                      # 设 true 启用 OpenCode(~/.local/sha
 
 ## 7. 回填历史(选项 B,可选)
 
-> 大批量回填建议:先把 `[models] extract` 临时改成 `claude-haiku-4-5-20251001`、`synth_every_n_sessions = 99999`(省钱/避免限流);跑完再改回。
+> 大批量回填建议:先把 `[models] extract` 临时改成 `claude-haiku-5-5`、`synth_every_n_sessions = 0`(省钱/避免限流);跑完再改回。
 
 **Claude Code / Codex 回填:**
 ```bash

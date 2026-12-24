@@ -105,12 +105,12 @@ totalrecall worker (单实例锁, crash-safe 队列)
 
 ```toml
 [models]
-extract = "claude-sonnet-4-6"            # 单会话语义分析(质量优先);批量回填可临时改 Haiku 省钱
-synth   = "claude-sonnet-4-6"            # 周期/手动综合(可升 claude-opus-4-8)
+extract = "claude-sonnet-5-6"            # 单会话语义分析(质量优先);批量回填可临时改 Haiku 省钱
+synth   = "claude-sonnet-5-6"            # 周期/手动综合(可升 claude-opus-5-6)
 
 [limits]
 max_input_tokens       = 12000           # 单次分析喂给模型的最大 token(超长会话保留首个请求、用户发言、报错及其前后、结尾)
-synth_every_n_sessions = 25              # 单次 worker 运行内每分析 N 个会话跑一次 synth(0 关闭)
+synth_every_n_sessions = 0               # 单次 worker 运行内每分析 N 个会话跑一次 synth(0 关闭;模式多时易超时且会误合并,建议手动 synth)
 catalog_topk           = 80              # 喂给分析 skill 的精简模式目录条数(applied 模式必被钉入)
 
 [sources]

@@ -2,8 +2,8 @@ from totalrecall import config, paths
 
 def test_defaults_when_no_file(home):
     cfg = config.load()
-    assert cfg.extract_model == "claude-sonnet-4-6"
-    assert cfg.synth_model == "claude-sonnet-4-6"
+    assert cfg.extract_model == "claude-sonnet-5-6"
+    assert cfg.synth_model == "claude-sonnet-5-6"
     assert cfg.synth_every_n_sessions == 20
     assert cfg.catalog_topk == 40
     assert cfg.sources["claude_code"] is True
@@ -19,8 +19,8 @@ def test_file_overrides_defaults(home):
     cfg = config.load()
     assert cfg.extract_model == "claude-haiku-4-5-20251001"
     assert cfg.synth_every_n_sessions == 5
-    assert cfg.synth_model == "claude-sonnet-4-6"  # untouched default
+    assert cfg.synth_model == "claude-sonnet-5-6"  # untouched default
 
 def test_default_toml_text_parses(home):
     text = config.default_toml()
-    assert "[models]" in text and "claude-sonnet-4-6" in text
+    assert "[models]" in text and "claude-sonnet-5-6" in text

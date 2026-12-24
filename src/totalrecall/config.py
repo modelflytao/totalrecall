@@ -6,8 +6,8 @@ from . import paths
 
 @dataclass
 class Config:
-    extract_model: str = "claude-sonnet-4-6"
-    synth_model: str = "claude-sonnet-4-6"
+    extract_model: str = "claude-sonnet-5-6"
+    synth_model: str = "claude-sonnet-5-6"
     max_input_tokens: int = 20000
     synth_every_n_sessions: int = 20
     catalog_topk: int = 40
@@ -51,8 +51,8 @@ def load() -> Config:
 def default_toml() -> str:
     return (
         "[models]\n"
-        'extract = "claude-sonnet-4-6"   # per-session semantic extraction; Haiku is a cost lever, evaluate first\n'
-        'synth   = "claude-sonnet-4-6"   # periodic synthesis (can raise to claude-opus-4-8)\n\n'
+        'extract = "claude-sonnet-5-6"   # per-session semantic extraction; Haiku is a cost lever, evaluate first\n'
+        'synth   = "claude-sonnet-5-6"   # periodic synthesis (can raise to claude-opus-5-6)\n\n'
         "[limits]\n"
         "max_input_tokens = 20000\n"
         "synth_every_n_sessions = 20\n"
