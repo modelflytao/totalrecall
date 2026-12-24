@@ -19,6 +19,47 @@ def test_different_sessions_counted(home):
     p = patterns_store.get("pwsh")
     assert p.occurrences == 2 and len(p.evidence) == 2
 
+def test_resumed_session_refreshes_evidence_timestamp(home):
+    # A session analysed before apply and resumed after it keeps ONE evidence entry
+    # (occurrences unchanged) but that entry must carry the later friction's ts,
+    # otherwise the post-apply recurrence is invisible to derive_status.
+    paths.ensure_dirs()
+    merger.merge([_f("ses_a", "h1")], now="2026-06-10T00:00:00Z")           # ts 2026-06-10
+    later = Finding("repeated-correction", "use pwsh", 3,
+                    Evidence("ses_a", "opencode", [7], "2026-06-20T00:00:00Z", "h2"), slug="pwsh")
+    merger.merge([later], now="2026-06-20T00:00:00Z")
+    p = patterns_store.get("pwsh")
+    assert p.occurrences == 1 and len(p.evidence) == 1
+    assert p.evidence[0].ts == "2026-06-20T00:00:00Z"
+    assert p.evidence[0].turn_refs == [7] and p.evidence[0].snippet_hash == "h2"
+
+def test_older_reanalysis_does_not_roll_evidence_timestamp_back(home):
+    paths.ensure_dirs()
+    merger.merge([Finding("repeated-correction", "use pwsh", 3,
+                          Evidence("ses_a", "opencode", [7], "2026-06-20T00:00:00Z", "h2"),
+                          slug="pwsh")], now="2026-06-20T00:00:00Z")
+    merger.merge([_f("ses_a", "h1")], now="2026-06-10T00:00:00Z")           # older ts
+    assert patterns_store.get("pwsh").evidence[0].ts == "2026-06-20T00:00:00Z"
+
+def test_two_resumed_sessions_after_apply_derive_ineffective(home):
+    from totalrecall.models import Pattern
+    from totalrecall.strength import derive_status
+    from datetime import datetime, timezone
+    paths.ensure_dirs()
+    patterns_store.save(Pattern(
+        "pwsh", "T", "repeated-correction", "llm", "use pwsh",
+        "2026-06-01T00:00:00Z", "2026-06-05T00:00:00Z", 2, 3,
+        evidence=[Evidence("s1", "claude-code", [1], "2026-06-05T00:00:00Z", "h1"),
+                  Evidence("s2", "claude-code", [1], "2026-06-05T00:00:00Z", "h2")],
+        applied_at="2026-06-10T00:00:00Z"))
+    for sid, h in (("s1", "h3"), ("s2", "h4")):
+        merger.merge([Finding("repeated-correction", "use pwsh", 3,
+                              Evidence(sid, "claude-code", [2], "2026-06-15T00:00:00Z", h),
+                              slug="pwsh")], now="2026-06-15T00:00:00Z")
+    p = patterns_store.get("pwsh")
+    assert p.occurrences == 2
+    assert derive_status(p, datetime(2026, 6, 20, tzinfo=timezone.utc)) == "ineffective"
+
 def test_same_session_recurrence_after_apply_not_ineffective(home):
     # FIX: a single re-analyzed session recurring after apply must NOT flip ineffective.
     # (Same-session inflation was a documented false-positive source; a verdict now

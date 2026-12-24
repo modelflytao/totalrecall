@@ -1,6 +1,6 @@
 from __future__ import annotations
 import re
-import time
+from datetime import datetime, timezone
 from pathlib import Path
 from . import ledger, queue, paths, config
 
@@ -26,13 +26,23 @@ def _encoded_analysis_dir() -> str:
     return re.sub(r"[:/\\.]", "-", str(paths.analysis_cwd()))
 
 
-def run(recent_seconds: int = RECENT_SECONDS) -> int:
+def run(recent_seconds: int = RECENT_SECONDS, now: datetime | None = None) -> int:
     """Enqueue settled transcripts newer than the ledger, across enabled sources."""
     cfg = config.load()
     lg = ledger.Ledger.load()
     done = lg.done_paths()
-    now = time.time()
+    now = now or datetime.now(timezone.utc)
+    now_s = now.timestamp()
     count = 0
+
+    # Sweep pending entries whose transcript was pruned (Claude Code cleans old sessions):
+    # rglob below only sees files that still exist, so nothing else would ever drop them.
+    swept = False
+    for _sid, ppath in lg.pending_items():
+        if not Path(ppath).exists():
+            swept = lg.drop_pending_path(ppath) or swept
+    if swept:
+        lg.save()
 
     sources = []
     if cfg.sources.get("claude_code"):
@@ -55,12 +65,14 @@ def run(recent_seconds: int = RECENT_SECONDS) -> int:
             if "subagents" in jsonl.parts or jsonl.name.startswith("agent-"):
                 continue
             try:
-                if now - jsonl.stat().st_mtime < recent_seconds:
+                if now_s - jsonl.stat().st_mtime < recent_seconds:
                     continue   # in-progress; let it settle
             except OSError:
                 continue
             if str(jsonl) in done:
                 continue
+            if not lg.retry_due(str(jsonl), now):
+                continue   # analysis failed recently; respect the back-off window
             if not lg.is_new(jsonl):
                 continue
             queue.enqueue(str(jsonl))

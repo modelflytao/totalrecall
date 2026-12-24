@@ -164,10 +164,22 @@ totalrecall proposals          # 查看所有提案状态
 - 你的 CLAUDE.md 正文不被改动;删文件 + 删那行 import 即完全回退。
 - 在该 Pattern 记 `applied_at`。
 
-**闭环验证**(随后续会话自动发生,显示在 insights.md 的"🔧 Phase 2 — 已应用规则的效果"):
-- 应用后 `resolved_after_days` 天内**无复发** → ✅ **已解决**
-- 应用后**仍复发** → ⚠️ **修复无效**(提示这条规则没起作用,换个写法)
+**规则可达范围(重要):** 受管规则文件经全局 CLAUDE.md 导入,由 **Claude Code 会话**读取;Codex 与 OpenCode
+看不到它。Claude Code 派生的子代理虽能收到 CLAUDE.md,但取证发现其对提醒式规则的遵从接近零,且子代理 transcript
+已不再被分析,因此验证范围只算 **Claude Code 主会话**(`tool=claude-code`)。`propose` 只为"规则可达的复发"
+(≥ `propose_min_occ` 个不同 Claude Code 会话;无证据记录的旧模式按原始计数)起草;`proposals.md` 每条提案下方列出
+证据来源分布(如 `claude-code×55, codex×36`)与可达会话数,末尾列出因不可达而跳过的模式,便于取舍。
+
+**闭环验证**(随后续会话自动发生,每次渲染时重新判定,显示在 insights.md 的"🔧 Phase 2 — 已应用规则的效果"):
+- 应用后 `resolved_after_days` 天内、在**可达会话**(Claude Code)中**无复发** → ✅ **已解决**
+- 应用后在 **≥2 个不同**可达会话中复发 → ⚠️ **修复无效**(附复发来源工具与会话 ID,可人工核查);
+  仅 Codex/OpenCode 复发或仅 1 次复发**不**构成无效
 - 期间 → ⏳ **已应用待验证**
+- 人工/取证复核后撤销机器判定 → 🔬 **已复核·撤销无效判定**(在模式 JSON 上设 `verdict_override = "waived"` 与 `override_reason`)
+
+判定不粘滞:规则后来真的生效了,之后的零复发窗口会把它翻回"已解决"。证据时间戳取摩擦所在 turn 的时刻,
+不取会话结束时刻,横跨 apply 时点的长会话不会把旧摩擦算成"修复后复发"(仅对升级后新分析的会话生效,
+存量证据仍是会话结束时刻);同一会话被续写后重新分析时,证据时间戳会刷新为较晚的那次。
 
 ---
 
@@ -204,7 +216,7 @@ Codex 会话的摩擦进入**同一个模式库**,在 insights.md 里以 `tool=c
 ~/.totalrecall/
   config.toml          # 配置
   queue/               # hook/reconcile 入队的 transcript 路径(*.job)
-  ledger.json          # 已处理台账(幂等/增量:session_id → hash+path;含 pending)
+  ledger.json          # 已处理台账(幂等/增量:session_id → hash+path;pending 记失败次数与上次尝试时刻)
   patterns/            # 模式库,一个模式一个 JSON
     index.json
     <slug>.json
@@ -239,6 +251,9 @@ Codex 会话的摩擦进入**同一个模式库**,在 insights.md 里以 `tool=c
 - 确定性层全部有 pytest 单测(适配器、台账、队列锁、合并、strength、渲染、闭环 verifier、CLI);真实 `claude -p` 仅在分析/提案两处,测试中以注入的 fake runner 替代。
 - 适配器可插拔:`adapters/base.py` 定义协议,`claude_code.py` / `codex.py` / `opencode.py` 各实现,`adapters.for_path()` 按来源目录路由。新增工具 = 加一个适配器。
 - OpenCode 是 SQLite 库(非 per-file),用 `opencode_export` 以 `Connection.backup()` 一致快照**只读**导出成缓存文件,复用同一文件管线;DB 复杂度隔离在导出一处。
-- 健壮性:非阻塞 hook、单实例 worker 锁、crash-safe 队列(逐个 claim/complete)、reconcile 跳过进行中会话、按 session 去重 occurrences、prompt 截断、CLAUDE.md 写入幂等+备份、导出绝不写用户 DB。
+- 健壮性:非阻塞 hook、单实例 worker 锁、crash-safe 队列(逐个 claim/complete)、reconcile 跳过进行中会话与子代理 transcript、按 session 去重 occurrences、prompt 截断、CLAUDE.md 写入幂等+备份、导出绝不写用户 DB。
+- 分析失败(多为 `claude` 用量限额)的会话标 pending,按 30 分钟起、逐次翻倍、上限 12 小时的退避重试,不会在每次会话结束时反复重试(手动 `retry` 不受退避限制,但失败同样计入);transcript 被 Claude Code 清理后,对应 pending 在下次 reconcile/worker 时自动移除。失败原因(如 usage limit)记入 `~/.totalrecall/log`。
+- Claude Code 子代理 transcript(`subagents/agent-*.jsonl`)不入队;若经 `ingest` 手动喂入,标为 `tool=claude-code-subagent`,不计入规则可达范围。
+- 分析 skill 按会话来源工具(`session.tool`)判定,不用 Claude Code 的规范去评判 Codex/OpenCode;目录条目带 `applied`/`rule_scope`,让分析器知道哪些是已生效规则、在哪个工具里可达。
 
 运行测试:`python -m pytest -q`

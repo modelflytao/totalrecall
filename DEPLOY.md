@@ -47,7 +47,7 @@ totalrecall --help    # 或: python -m totalrecall.cli --help
 python -m pip install pytest
 python -m pytest -q
 ```
-预期:`135 passed`(或更多)。全绿表示安装正确。
+预期:`190 passed`(或更多)。全绿表示安装正确。
 
 ---
 
@@ -145,7 +145,7 @@ totalrecall apply <id...>    # 应用认可的(写入 ~/.claude/totalrecall-rule
 totalrecall reject <id...>   # 拒绝不要的
 totalrecall proposals        # 查看状态
 ```
-应用后,后续会话会自动验证规则是否生效,显示在 `insights.md` 的「🔧 Phase 2」区块(✅已解决 / ⏳待验证 / ⚠️修复无效)。
+应用后,后续会话会自动验证规则是否生效,显示在 `insights.md` 的「🔧 Phase 2」区块(✅已解决 / ⏳待验证 / 🔬已复核 / ⚠️修复无效)。规则只对 Claude Code 主会话可达,验证也只计 Claude Code 会话中 ≥2 个不同会话的复发;`proposals.md` 每条提案标有证据来源分布,纯 Codex/OpenCode 的模式不会被起草。
 
 ---
 
@@ -173,7 +173,7 @@ totalrecall status                            # sessions/patterns 应 > 0
 | 现象 | 原因 / 处理 |
 |------|------------|
 | `totalrecall: command not found` | 用 `python -m totalrecall.cli <cmd>`;或确认 pip 的 scripts 目录在 PATH |
-| `status` 后 `pending` > 0 | 有会话分析失败(多为 `claude` 限流/未登录)。`claude login` 后 `totalrecall retry` |
+| `status` 后 `pending` > 0 | 有会话分析失败(多为 `claude` 限流/未登录,原因见 `~/.totalrecall/log`)。worker 会按退避(30 分钟起翻倍、上限 12 小时)自动重试;要立刻重试:`claude login` 后 `totalrecall retry`(不受退避限制,但失败也计入退避次数,限额未恢复时别反复手动重试)。transcript 已被清理的条目会在下次 reconcile/worker/retry 时自动移除 |
 | 分析很慢 | `claude` 限流。临时切 Haiku(§6),或减少并发(回填本就串行) |
 | `insights.md` 没更新 | 它在 worker drain 完整批后才渲染;`totalrecall worker` 手动跑一次 |
 | hook 没触发 | 确认 `~/.claude/settings.json` 含 SessionEnd → `totalrecall hook`;重跑 `totalrecall init`(幂等) |

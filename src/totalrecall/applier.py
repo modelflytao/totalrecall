@@ -1,14 +1,28 @@
 from __future__ import annotations
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from .proposals_store import Proposal
 from . import patterns_store, proposals_store
 from .locking import try_worker_lock
+from .strength import reachable_count
 
 
 def _marker(pattern_id: str) -> str:
     return f"<!-- pattern: {pattern_id} -->"
+
+
+_FOOTER = re.compile(r"^\s*_\(TotalRecall:.*\)_\s*$")
+
+
+def normalize_rule_text(text: str) -> str:
+    """Strip managed-file decorations a drafter may have copied from existing_rules:
+    the leading "- " bullet and the "_(TotalRecall: 反复 N 次 · 最近 D)_" footer line.
+    write_rule adds both itself, so keeping them would nest them twice."""
+    lines = [ln for ln in (text or "").strip().splitlines() if not _FOOTER.match(ln)]
+    body = "\n".join(lines).strip()
+    return body[2:].strip() if body.startswith("- ") else body
 
 
 def write_rule(rules_path, prop: Proposal, occ: int, last: str) -> bool:
@@ -19,7 +33,7 @@ def write_rule(rules_path, prop: Proposal, occ: int, last: str) -> bool:
         return False
     header = ("<!-- Managed by TotalRecall. Edit/remove freely; blocks keyed by pattern id. -->\n\n"
               if not existing else "")
-    block = (f"{_marker(prop.pattern_id)}\n- {prop.rule_text}\n"
+    block = (f"{_marker(prop.pattern_id)}\n- {normalize_rule_text(prop.rule_text)}\n"
              f"  _(TotalRecall: 反复 {occ} 次 · 最近 {last})_\n\n")
     rules_path.parent.mkdir(parents=True, exist_ok=True)
     rules_path.write_text(existing + header + block, encoding="utf-8")
@@ -60,7 +74,8 @@ def apply(ids, cfg, now: datetime) -> int:
                 prop.status = "stale"
                 proposals_store.upsert(prop)
                 continue
-            write_rule(rules_path, prop, occ=pat.occurrences, last=pat.last_seen[:10])
+            # record the count the rule can actually address (reachable sessions), matching proposals.md
+            write_rule(rules_path, prop, occ=reachable_count(pat), last=pat.last_seen[:10])
             ensure_import(claude_md, rules_path.name)
             pat.applied_at = now.isoformat()
             pat.applied_rule = prop.rule_text

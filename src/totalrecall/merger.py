@@ -35,11 +35,19 @@ def _apply(p: Pattern, f: Finding, now: str) -> None:
     # Dedup occurrences by snippet OR session (occurrences = distinct sessions, I1).
     # But do NOT early-return: recency and the post-apply recurrence check must still
     # run even when the same session is re-analyzed (HOLE A — keeps the Phase-2 loop honest).
-    dup = any(e.snippet_hash == f.evidence.snippet_hash
-              or e.session_id == f.evidence.session_id for e in p.evidence)
-    if not dup:
+    same = [e for e in p.evidence
+            if e.snippet_hash == f.evidence.snippet_hash or e.session_id == f.evidence.session_id]
+    if not same:
         p.occurrences += 1
         p.evidence.append(f.evidence)
+    else:
+        # A resumed session (same id, later friction) keeps ONE evidence entry but that
+        # entry must carry the LATER timestamp, or a post-apply recurrence in a resumed
+        # session stays invisible to the Phase-2 verdict.
+        for i, e in enumerate(p.evidence):
+            if e in same and (f.evidence.ts or "") > (e.ts or ""):
+                p.evidence[i] = f.evidence
+                break
     p.last_seen = now
     p.severity = max(p.severity, f.severity)
     if f.phase2_hint and not p.phase2_hint:

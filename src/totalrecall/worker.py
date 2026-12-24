@@ -18,7 +18,13 @@ def process_path(path: str, cfg: config.Config) -> bool:
     """Process one transcript. Returns True if it produced an analysis."""
     lg = ledger.Ledger.load()
     p = Path(path)
-    if not p.exists() or not lg.is_new(p):
+    if not p.exists():
+        # Transcript pruned (Claude Code cleans old sessions): a pending entry for it
+        # can never be retried, so forget it instead of showing it in `status` forever.
+        if lg.drop_pending_path(str(p)):
+            lg.save()
+        return False
+    if not lg.is_new(p):
         return False
     session = adapters.for_path(p).parse(p)
     if session.is_analysis_session:                 # ingest-layer self-exclusion

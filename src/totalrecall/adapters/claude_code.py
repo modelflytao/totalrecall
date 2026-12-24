@@ -30,6 +30,13 @@ def _tool_results(content):
 
 class ClaudeCodeAdapter:
     tool = "claude-code"
+    subagent_tool = "claude-code-subagent"
+
+    @staticmethod
+    def is_subagent_path(path: Path) -> bool:
+        # <project>/<sid>/subagents/agent-*.jsonl -- these share the parent's sessionId,
+        # so the path is the only way to tell a sub-agent run from the main session.
+        return "subagents" in Path(path).parts or Path(path).name.startswith("agent-")
 
     def parse(self, path: Path) -> NormalizedSession:
         session_id = cwd = git_branch = ""
@@ -97,8 +104,9 @@ class ClaudeCodeAdapter:
                     turns.append(Turn(idx, "user", ts, text=txt, is_meta=False,
                                       is_sidechain=is_side)); idx += 1
 
+        tool = self.subagent_tool if self.is_subagent_path(path) else self.tool
         session = NormalizedSession(
-            tool=self.tool, session_id=session_id, cwd=cwd, git_branch=git_branch or None,
+            tool=tool, session_id=session_id, cwd=cwd, git_branch=git_branch or None,
             started_at=started_at, ended_at=ended_at, is_analysis_session=is_analysis,
             turns=turns, events=[], stats=Stats(n_turns=len(turns)),
         )

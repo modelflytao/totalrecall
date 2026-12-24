@@ -44,6 +44,31 @@ def test_drain_loop_picks_up_item_enqueued_during_processing(home, monkeypatch):
     assert queue.size() == 0
     assert ledger.Ledger.load().is_new(_write_session(home, "s2")) is False
 
+def test_missing_transcript_clears_dead_pending_entry(home, monkeypatch):
+    # Claude Code prunes old transcripts; a pending entry pointing at a deleted file
+    # could never be retried and used to sit in `status` forever.
+    paths.ensure_dirs()
+    p = _write_session(home, "s1")
+    lg = ledger.Ledger.load(); lg.mark_pending("s1", str(p)); lg.save()
+    p.unlink()
+    from totalrecall import config
+    assert worker.process_path(str(p), config.load()) is False
+    assert ledger.Ledger.load().pending_items() == []
+
+def test_analysis_failure_records_attempt_for_backoff(home, monkeypatch):
+    paths.ensure_dirs()
+    p = _write_session(home, "s1")
+    def boom(*a, **k):
+        raise RuntimeError("claude runner failed: exit 1")
+    monkeypatch.setattr(worker.orchestrator, "analyze", boom)
+    from totalrecall import config
+    from datetime import datetime, timedelta, timezone
+    assert worker.process_path(str(p), config.load()) is False
+    lg = ledger.Ledger.load()
+    assert ("s1", str(p)) in lg.pending_items()
+    soon = datetime.now(timezone.utc) + timedelta(minutes=1)
+    assert lg.retry_due(str(p), now=soon) is False   # just failed -> not immediately retried
+
 def test_second_worker_exits_when_locked(home, monkeypatch):
     paths.ensure_dirs()
     from totalrecall.locking import try_worker_lock

@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from . import paths, config
 from .models import NormalizedSession, Finding, Evidence
@@ -72,6 +73,39 @@ def _snippet_hash(session: NormalizedSession, turn_refs: list[int]) -> str:
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()
 
 
+def _failure_reason(proc) -> str:
+    """Human-readable cause of a failed `claude -p` run. The CLI puts usage-limit /
+    auth errors in the JSON envelope's "result" field; surface that, not the JSON head."""
+    stdout = (proc.stdout or "").strip()
+    stderr = (proc.stderr or "").strip()
+    try:
+        result = str(json.loads(stdout).get("result") or "")
+    except (json.JSONDecodeError, AttributeError):
+        result = ""
+    if result:                       # the real cause; node/npm warnings on stderr are noise
+        return f"{result} | stderr: {stderr[:200]}" if stderr else result
+    if stderr:
+        return f"{stderr} | stdout: {stdout[:200]}" if stdout else stderr
+    return stdout
+
+
+def _evidence_ts(session: NormalizedSession, turn_refs: list[int]) -> str | None:
+    """When the friction happened: the latest referenced turn that carries a timestamp,
+    falling back to session end. Stamping session end mis-dated pre-apply friction in a
+    session that straddled a rule's applied_at as a post-apply recurrence."""
+    by_idx = {t.idx: t.ts for t in session.turns}
+    stamped: list[str] = [ts for i in turn_refs if (ts := by_idx.get(i))]
+    if not stamped:
+        return session.ended_at
+
+    def _key(ts: str):
+        try:
+            return (1, datetime.fromisoformat(ts.replace("Z", "+00:00")), ts)
+        except ValueError:
+            return (0, datetime.min.replace(tzinfo=timezone.utc), ts)   # unparseable sorts first
+    return max(stamped, key=_key)
+
+
 def default_runner(prompt: str, model: str, cwd: str, env: dict) -> str:
     # Prompt goes via stdin: it can exceed the Windows command-line length limit.
     # shell=True lets the npm shim (claude.cmd on Windows / claude on PATH) resolve
@@ -84,7 +118,7 @@ def default_runner(prompt: str, model: str, cwd: str, env: dict) -> str:
     if proc.returncode != 0:
         try:
             with paths.log_path().open("a", encoding="utf-8") as fh:
-                fh.write(f"claude runner exit {proc.returncode}: {(proc.stderr or proc.stdout or '')[:500]}\n")
+                fh.write(f"claude runner exit {proc.returncode}: {_failure_reason(proc)[:500]}\n")
         except Exception:
             pass
         # Raise (don't return "") so process_path marks the session PENDING
@@ -113,7 +147,7 @@ def analyze(session: NormalizedSession, catalog: list[dict], model: str,
     for it in items:
         refs = [int(x) for x in it.get("turn_refs", [])]
         ev = Evidence(session_id=session.session_id, tool=session.tool, turn_refs=refs,
-                      ts=session.ended_at, snippet_hash=_snippet_hash(session, refs))
+                      ts=_evidence_ts(session, refs), snippet_hash=_snippet_hash(session, refs))
         findings.append(Finding(
             category=it.get("category", "unknown"),
             description=it.get("description", ""),

@@ -33,6 +33,21 @@ def test_garbage_lines_skipped_without_crash():
     s = ClaudeCodeAdapter().parse(FIX / "cc_basic.jsonl")
     assert len(s.turns) >= 4  # parsed despite trailing garbage line
 
+def test_subagent_transcript_is_tagged_as_its_own_tool(tmp_path):
+    # <project>/<sid>/subagents/agent-*.jsonl share the parent's sessionId; tag them so
+    # sub-agent friction is never mistaken for a main-session (rule-reachable) recurrence.
+    d = tmp_path / "proj" / "s1" / "subagents"; d.mkdir(parents=True)
+    p = d / "agent-abc.jsonl"
+    p.write_text('{"type":"user","timestamp":"2026-06-10T11:00:00Z","cwd":"/p","sessionId":"s1",'
+                 '"message":{"role":"user","content":"hi"}}\n', encoding="utf-8")
+    assert ClaudeCodeAdapter().parse(p).tool == "claude-code-subagent"
+
+def test_main_transcript_keeps_claude_code_tool(tmp_path):
+    p = tmp_path / "proj" / "s1.jsonl"; p.parent.mkdir(parents=True)
+    p.write_text('{"type":"user","timestamp":"2026-06-10T11:00:00Z","cwd":"/p","sessionId":"s1",'
+                 '"message":{"role":"user","content":"hi"}}\n', encoding="utf-8")
+    assert ClaudeCodeAdapter().parse(p).tool == "claude-code"
+
 def test_is_analysis_session_by_configured_home(home, tmp_path):
     from totalrecall import paths
     cwd = str(paths.analysis_cwd()).replace("\\", "/")

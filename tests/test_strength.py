@@ -68,6 +68,21 @@ def test_verdict_override_waived_beats_recurrence():
                   _ev("s2", "claude-code", "2026-06-11T00:00:00Z")], override="waived")
     assert derive_status(p, NOW) == "waived"
 
+def test_reachable_sessions_helper_excludes_other_tools_and_subagents():
+    from totalrecall.strength import reachable_sessions
+    p = _applied([_ev("s1", "claude-code", "2026-06-10T00:00:00Z"),
+                  _ev("s1", "claude-code", "2026-06-11T00:00:00Z"),     # same session twice
+                  _ev("s2", "claude-code", "2026-05-20T00:00:00Z"),     # before `after`
+                  _ev("a1", "claude-code-subagent", "2026-06-12T00:00:00Z"),
+                  _ev("c1", "codex", "2026-06-12T00:00:00Z")])
+    assert reachable_sessions(p) == {"s1", "s2"}
+    assert reachable_sessions(p, after="2026-06-01T00:00:00Z") == {"s1"}
+
+def test_subagent_recurrences_do_not_condemn_a_rule():
+    p = _applied([_ev("a1", "claude-code-subagent", "2026-06-10T00:00:00Z"),
+                  _ev("a2", "claude-code-subagent", "2026-06-11T00:00:00Z")])
+    assert derive_status(p, NOW) != "ineffective"
+
 def test_resolved_when_only_unreachable_recurrence_after_window():
     # 14+ days since apply, zero reachable (CC) recurrence -> resolved
     p = _applied([_ev("c1", "codex", "2026-06-10T00:00:00Z")], applied="2026-06-01T00:00:00Z")
