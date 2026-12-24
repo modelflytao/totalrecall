@@ -12,9 +12,21 @@ something is "recurring" — recurrence is computed downstream by accumulation.
 ## Input (provided in the prompt)
 - `session`: { session_id, tool, turns:[{idx,role,text,tool_name,tool_status}], events:[...], stats:{...} }
   - `tool` is the ecosystem the session ran in: `claude-code`, `codex` or `opencode`
-- `catalog`: [{ id, title, category, description, applied, rule_scope }]  ← known patterns
+- `catalog`: [{ id, category, description, applied, rule_scope }]  ← known patterns
   - `applied: true` means the user has a live CLAUDE.md rule for that pattern
   - `rule_scope` is the only tool in which that rule is readable (`claude-code`)
+- `user_rules` (Claude Code sessions only): the user's current global CLAUDE.md, for judging
+  `rule-violation`. Absent means this session could not see any such rules.
+
+## What the input leaves out (never report these as friction)
+The session was shortened before you received it. None of this happened to the user:
+- `…[TotalRecall omitted N chars]…` inside a text: WE cut that turn, tool input or error.
+  The original was complete. Never conclude that a prompt, response, script or file was
+  truncated, incomplete or cut off mid-sentence because of it.
+- `turns_truncated: true`, or gaps in `idx`: turns were left out to fit the budget. Do not
+  claim that something was "never" done or that a tool was "not called"; you cannot see it.
+- `tool_status: null` means the outcome was not recorded, not that the call failed. Tool
+  output is not included, so its absence is no evidence that a claim was fabricated.
 
 ## Judge the session by ITS OWN ecosystem (session.tool)
 Norms differ between tools; do not apply one tool's conventions to another:
@@ -49,7 +61,8 @@ Do not report infrastructure behaviour the model cannot control (API stream idle
 timeouts, harness-side truncation of tool results) as assistant friction.
 
 ## Output
-Output ONLY a JSON array (no prose, no code fences). Each element:
+Output ONLY a JSON array (no prose, no code fences). Escape every double quote and
+backslash inside a string value. Each element:
 ```
 {
   "category": "<one of the categories>",
@@ -62,6 +75,9 @@ Output ONLY a JSON array (no prose, no code fences). Each element:
 }
 ```
 If there is no friction, output `[]`.
+
+Write `description` and `phase2_hint` in the language the user writes in (简体中文 for a
+Chinese-speaking user). `slug` is always ASCII kebab-case.
 
 
 ## Codex internal agent transport

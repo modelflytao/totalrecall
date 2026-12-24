@@ -14,7 +14,7 @@ def test_default_runner_sends_prompt_via_stdin(monkeypatch, home):
         captured["kwargs"] = kwargs
         return FakeProc()
 
-    monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
+    monkeypatch.setattr(orchestrator, "_run_tree", fake_run)
     out = orchestrator.default_runner("HUGE PROMPT TEXT", "claude-sonnet-4-6", ".", {})
     assert captured["kwargs"]["input"] == "HUGE PROMPT TEXT"
     assert "HUGE PROMPT TEXT" not in str(captured["cmd"])
@@ -36,7 +36,7 @@ def test_failed_run_logs_the_result_message_not_the_json_head(monkeypatch, home)
                   '"result":"You have hit your usage limit. Resets at 3pm."}')
         stderr = ""
 
-    monkeypatch.setattr(orchestrator.subprocess, "run", lambda cmd, **kw: FakeProc())
+    monkeypatch.setattr(orchestrator, "_run_tree", lambda cmd, **kw: FakeProc())
     with pytest.raises(RuntimeError):
         orchestrator.default_runner("p", "m", ".", {})
     log = paths.log_path().read_text(encoding="utf-8")

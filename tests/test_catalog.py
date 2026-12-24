@@ -15,5 +15,5 @@ def test_topk_orders_by_strength_and_truncates(home):
     patterns_store.save(_p("mid", 3, "2026-06-14T00:00:00Z"))
     cat = catalog.build(top_k=2, now=NOW)
     assert [c["id"] for c in cat] == ["strong", "mid"]
-    assert set(cat[0].keys()) == {"id", "title", "category", "description",
+    assert set(cat[0].keys()) == {"id", "category", "description",
                                   "applied", "rule_scope"}

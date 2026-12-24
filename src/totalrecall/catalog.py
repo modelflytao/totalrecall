@@ -17,7 +17,7 @@ def build(top_k: int, now: datetime) -> list[dict]:
     # tool those rules are reachable, so it can avoid judging e.g. a Codex session
     # (which cannot see ~/.claude/totalrecall-rules.md) against a Claude Code rule.
     return [
-        {"id": p.id, "title": p.title, "category": p.category,
+        {"id": p.id, "category": p.category,       # title is just description[:80]
          "description": p.description[:160],
          "applied": bool(p.applied_at),
          "rule_scope": REACHABLE_TOOL if p.applied_at else None}
