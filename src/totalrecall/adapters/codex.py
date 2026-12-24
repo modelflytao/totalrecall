@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from ..models import NormalizedSession, Turn, Event, Stats
+from ..clip import clip
 
 EDIT_CHURN_THRESHOLD = 3
 _TEXT_TYPES = ("input_text", "output_text")
@@ -159,7 +160,7 @@ class CodexAdapter:
                     if isinstance(args, dict) and (cell := str(args.get("cell_id"))) in cells:
                         pending[p["call_id"]] = cells.pop(cell)
                 turns.append(Turn(idx, "tool", ts, tool_name=p.get("name"),
-                                  tool_status="ok", text=str(p.get("arguments", ""))[:500]))
+                                  tool_status="ok", text=clip(str(p.get("arguments", "")), 500)))
                 if internal := _internal_message(p):
                     turns[-1].tool_name = "collaboration.send_message"
                     turns[-1].text = internal
@@ -170,7 +171,7 @@ class CodexAdapter:
                 is_exec = name == "exec"
                 if is_exec and (inner := _inner_tools(code)):
                     name = f"{name}:{'+'.join(inner)}"
-                turn = Turn(idx, "tool", ts, tool_name=name, text=code[:500])
+                turn = Turn(idx, "tool", ts, tool_name=name, text=clip(code, 500))
                 if is_exec and p.get("call_id"):
                     pending[p["call_id"]] = _ExecCall(turn, _patch_arguments(code))
                 turns.append(turn)

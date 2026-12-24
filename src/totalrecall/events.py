@@ -6,6 +6,7 @@ from .models import NormalizedSession, Event
 
 CHURN_THRESHOLD = 3      # same file edited >= 3 times in a session = churn
 EDIT_TOOLS = {"Edit", "Write", "NotebookEdit"}
+INTERRUPT_PREFIX = "[Request interrupted by user"
 
 
 def _parse_ts(ts):
@@ -18,6 +19,8 @@ def _parse_ts(ts):
 
 
 def _file_path(turn) -> str | None:
+    if turn.file_path:
+        return turn.file_path
     try:
         return json.loads(turn.text or "{}").get("file_path")
     except json.JSONDecodeError:
@@ -32,6 +35,8 @@ def extract_events(session: NormalizedSession) -> None:
     file_counts: Counter[str] = Counter()
 
     for t in session.turns:
+        if t.role == "user" and t.text.startswith(INTERRUPT_PREFIX):
+            events.append(Event("interrupt", t.ts, str(t.idx)))
         if t.role != "tool":
             continue
         if t.tool_status == "error":
