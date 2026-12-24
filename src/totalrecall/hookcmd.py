@@ -35,10 +35,7 @@ def handle(stdin, env) -> int:
             queue.enqueue(path)
             _spawn_worker()
     except Exception as e:                    # never break the user's session
-        try:
-            paths.log_path().open("a", encoding="utf-8").write(f"hook error: {e}\n")
-        except Exception:
-            pass
+        paths.log(f"hook error: {e}")
     return 0
 
 

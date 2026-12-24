@@ -21,8 +21,11 @@ def _cmd_retry() -> int:
             print("worker busy; pending items will be retried by the running worker")
             return 0
         lg = ledger.Ledger.load()
+        breaker = worker.Breaker()
         for _sid, path in lg.pending_items():
-            worker.process_path(path, cfg)
+            if breaker.record(worker.process(path, cfg)):
+                print("claude keeps failing; stopped early (see ~/.totalrecall/log)")
+                break
     return 0
 
 
@@ -57,7 +60,11 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     if args.cmd == "init":
-        hookinstall.init(); print("TotalRecall initialized."); return 0
+        try:
+            hookinstall.init()
+        except RuntimeError as e:
+            print(str(e)); return 1
+        print("TotalRecall initialized."); return 0
     if args.cmd == "ingest":
         cfg = config.load()
         with worker.try_worker_lock() as got:
@@ -72,7 +79,11 @@ def main(argv=None) -> int:
     if args.cmd == "reconcile":
         n = reconcile.run(); print(f"enqueued: {n}"); return 0
     if args.cmd == "synth":
-        synth.run(config.load()); return 0
+        with worker.try_worker_lock() as got:      # it rewrites patterns the worker also writes
+            if not got:
+                print("worker busy; try again shortly"); return 1
+            synth.run(config.load())
+        return 0
     if args.cmd == "status":
         return _cmd_status()
     if args.cmd == "retry":

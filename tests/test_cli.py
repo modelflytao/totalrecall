@@ -28,7 +28,7 @@ def test_retry_bypasses_backoff_window(home, monkeypatch, tmp_path):
     f = tmp_path / "s.jsonl"; f.write_text("x", encoding="utf-8")
     lg = ledger.Ledger.load(); lg.mark_pending("s1", str(f), now=datetime.now(timezone.utc)); lg.save()
     called = []
-    monkeypatch.setattr(cli.worker, "process_path", lambda path, cfg: called.append(path) or True)
+    monkeypatch.setattr(cli.worker, "process", lambda path, cfg: called.append(path) or "analyzed")
     assert cli.main(["retry"]) == 0
     assert called == [str(f)]
 
