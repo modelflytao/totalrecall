@@ -25,6 +25,8 @@ The session was shortened before you received it. None of this happened to the u
   truncated, incomplete or cut off mid-sentence because of it.
 - `turns_truncated: true`, or gaps in `idx`: turns were left out to fit the budget. Do not
   claim that something was "never" done or that a tool was "not called"; you cannot see it.
+- `stats.n_edits` counts recognised edit tools only. Files written by a script or a shell
+  command are not counted, so `n_edits: 0` does not prove that nothing was written.
 - `tool_status: null` means the outcome was not recorded, not that the call failed. Tool
   output is not included, so its absence is no evidence that a claim was fabricated.
 

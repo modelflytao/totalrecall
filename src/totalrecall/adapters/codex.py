@@ -24,6 +24,10 @@ _PATCH_CALL = re.compile(
     r"\s*\)\s*\)\s*;?", re.DOTALL)
 _PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
 
+# Codex's memory feature orders the model to end replies with this block, and the client
+# removes it before display: it is neither visible to the user nor a mistake.
+_MEMORY_CITATION_RE = re.compile(r"\s*<oai-mem-citation>.*?(?:</oai-mem-citation>|\Z)", re.DOTALL)
+
 
 def _parse_ts(ts):
     if not ts:
@@ -148,6 +152,8 @@ class CodexAdapter:
                 role = p.get("role")
                 if role in ("user", "assistant"):
                     text = _text_from_content(p.get("content"))
+                    if role == "assistant":
+                        text = _MEMORY_CITATION_RE.sub("", text)
                     if text.strip():
                         turns.append(Turn(idx, role, ts, text=text)); idx += 1
                 # role == "developer" (system/dev instructions) -> skip

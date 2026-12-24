@@ -161,3 +161,12 @@ def test_failed_custom_call_is_tool_error_and_rolls_back_edits(tmp_path):
     assert s.stats.n_tool_errors == 1
     assert s.stats.n_edits == 0
     assert any(e.kind == "tool_error" and e.ref == "c1" for e in s.events)
+
+def test_memory_citation_markup_is_not_part_of_the_reply(tmp_path):
+    # Codex's own instructions demand this block and its client hides it from the user.
+    from totalrecall.adapters.codex import CodexAdapter
+    import json
+    f = tmp_path / "rollout-citation.jsonl"
+    msg = lambda text: json.dumps({"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": text}]}})
+    f.write_text(msg("Done.\n<oai-mem-citation>\n<rollout_ids>\n</rollout_ids>\n</oai-mem-citation>") + "\n" + msg("<oai-mem-citation>x</oai-mem-citation>") + "\n", encoding="utf-8")
+    assert [t.text for t in CodexAdapter().parse(f).turns] == ["Done."]
