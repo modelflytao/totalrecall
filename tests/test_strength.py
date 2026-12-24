@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import pytest
 from totalrecall.models import Pattern, Evidence
 from totalrecall.strength import strength, derive_status
 
@@ -17,6 +18,10 @@ def test_recency_decay():
     fresh = strength(_p(3, "2026-06-15T00:00:00Z"), NOW)
     stale = strength(_p(3, "2026-05-01T00:00:00Z"), NOW)
     assert fresh > stale
+
+def test_strength_halves_after_one_half_life():
+    fresh = strength(_p(4, "2026-06-15T00:00:00Z"), NOW)
+    assert strength(_p(4, "2026-06-01T00:00:00Z"), NOW) == pytest.approx(fresh / 2)   # 14 days
 
 def test_status_fading_when_old():
     assert derive_status(_p(3, "2026-06-14T00:00:00Z"), NOW) == "active"

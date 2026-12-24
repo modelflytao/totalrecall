@@ -1,5 +1,4 @@
 from __future__ import annotations
-import math
 from datetime import datetime, timezone
 from .models import Pattern
 
@@ -17,7 +16,7 @@ def _days_since(ts: str, now: datetime) -> float:
 
 
 def strength(p: Pattern, now: datetime) -> float:
-    recency = math.exp(-_days_since(p.last_seen, now) / HALF_LIFE_DAYS)
+    recency = 0.5 ** (_days_since(p.last_seen, now) / HALF_LIFE_DAYS)
     return p.occurrences * recency * (p.severity / 5.0)
 
 
