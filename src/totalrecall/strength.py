@@ -57,18 +57,18 @@ def reachable_sessions(p: Pattern, after: str | None = None, tool: str = REACHAB
     return out
 
 
-def reachable_count(p: Pattern) -> int:
+def reachable_count(p: Pattern, tools: tuple[str, ...] = (REACHABLE_TOOL,)) -> int:
     """Reachable distinct sessions; patterns without stored evidence (legacy) fall back
     to their raw occurrence count."""
     if not p.evidence:
         return p.occurrences
-    return len(reachable_sessions(p))
+    return sum(len(reachable_sessions(p, tool=t)) for t in tools)
 
 
 def derive_status(p: Pattern, now: datetime, resolved_after_days: int = 14) -> str:
     if p.status == "resolved":
         return "resolved"                     # resolved stays sticky (manual/verified clean window)
-    if p.applied_at:
+    if p.applied:
         if p.verdict_override == "waived":
             return "waived"                   # forensic/human override of a machine misjudgment
         reachable = set().union(*recurrences(p).values())

@@ -169,9 +169,9 @@ totalrecall proposals          # 查看所有提案状态
 
 **规则可达范围(重要):** 受管规则文件经全局 CLAUDE.md 导入,由 **Claude Code 会话**读取;Codex 读的是
 `AGENTS.md` 里的副本;OpenCode 两者都看不到。Claude Code 派生的子代理虽能收到 CLAUDE.md,但取证发现其对提醒式规则的遵从接近零,且子代理 transcript
-已不再被分析,因此验证范围是 **Claude Code 主会话**,以及规则写入之后的 **Codex 会话**。是否起草仍只看 Claude Code 的复发
-(≥ `propose_min_occ` 个不同 Claude Code 会话;无证据记录的旧模式按原始计数)起草;`proposals.md` 每条提案下方列出
-证据来源分布(如 `claude-code×55, codex×36`)与可达会话数,末尾列出因 Claude Code 中复发不足而跳过的模式,便于取舍。
+已不再被分析,因此验证范围是 **Claude Code 主会话**,以及规则写入之后的 **Codex 会话**。`propose` 为在这些工具中复发
+≥ `propose_min_occ` 个不同会话的模式起草(无证据记录的旧模式按原始计数);只在 Codex 出现过的问题,规则也只写给 Codex;`proposals.md` 每条提案下方列出
+证据来源分布(如 `claude-code×55, codex×36`)与可达会话数,末尾列出判定为不需要规则的模式(状态 `declined`,不再重复询问;要重新起草,从 `proposals.json` 删掉该条),以及因规则写不到(OpenCode/子代理)而跳过的模式,便于取舍。
 
 **闭环验证**(随后续会话自动发生,每次渲染时重新判定,显示在 insights.md 的"🔧 Phase 2 — 已应用规则的效果"):
 - 应用后 `resolved_after_days` 天内、在**可达会话**中**无复发** → ✅ **已解决**(规则后来才写入 Codex 的,从那天重新计算)

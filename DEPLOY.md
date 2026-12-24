@@ -145,7 +145,7 @@ totalrecall apply <id...>    # 应用认可的(写入 ~/.claude/totalrecall-rule
 totalrecall reject <id...>   # 拒绝不要的
 totalrecall proposals        # 查看状态
 ```
-应用后,后续会话会自动验证规则是否生效,显示在 `insights.md` 的「🔧 Phase 2」区块(✅已解决 / ⏳待验证 / 🔬已复核 / ⚠️修复无效)。验证计入 Claude Code 主会话,以及规则写入 Codex 之后的 Codex 会话,≥2 个不同会话复发才判无效;`proposals.md` 每条提案标有证据来源分布,是否起草只看 Claude Code 的复发,纯 Codex/OpenCode 的模式不会被起草。
+应用后,后续会话会自动验证规则是否生效,显示在 `insights.md` 的「🔧 Phase 2」区块(✅已解决 / ⏳待验证 / 🔬已复核 / ⚠️修复无效)。验证计入 Claude Code 主会话,以及规则写入 Codex 之后的 Codex 会话,≥2 个不同会话复发才判无效;`proposals.md` 每条提案标有证据来源分布,只在 Codex 出现过的问题,规则只写给 Codex;纯 OpenCode 的模式不会被起草。
 
 ---
 

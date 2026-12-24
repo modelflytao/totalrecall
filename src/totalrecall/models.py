@@ -86,6 +86,11 @@ class Pattern:
     verdict_override: Optional[str] = None # "waived" = human/forensic override of the machine verdict
     override_reason: Optional[str] = None  # why the verdict was overridden (audit trail)
 
+    @property
+    def applied(self) -> bool:
+        """A rule for this pattern is live in at least one tool."""
+        return bool(self.applied_at or self.codex_applied_at)
+
 
 def evidence_from_dict(d: dict) -> Evidence:
     return Evidence(d["session_id"], d["tool"], list(d["turn_refs"]),

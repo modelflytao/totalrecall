@@ -110,14 +110,17 @@ def apply(ids, cfg, now: datetime) -> int:
                 proposals_store.upsert(prop)
                 continue
             codex_rule = prop.rule_text if prop.codex_rule_text is None else prop.codex_rule_text
+            if not prop.rule_text and not (codex and codex_rule):
+                continue                         # Codex-only rule while Codex is switched off
             if codex and codex_rule:             # first: it is the write that can refuse
                 write_codex_rule(codex, prop.pattern_id, codex_rule)
                 pat.codex_applied_at = now.isoformat()
-            # record the count the rule can actually address (reachable sessions), matching proposals.md
-            write_rule(rules_path, prop, occ=reachable_count(pat), last=pat.last_seen[:10])
-            ensure_import(claude_md, rules_path.name)
-            pat.applied_at = now.isoformat()
-            pat.applied_rule = prop.rule_text
+            if prop.rule_text:
+                # record the count this copy can actually address: Claude Code sessions
+                write_rule(rules_path, prop, occ=reachable_count(pat), last=pat.last_seen[:10])
+                ensure_import(claude_md, rules_path.name)
+                pat.applied_at = now.isoformat()
+            pat.applied_rule = prop.rule_text or codex_rule
             patterns_store.save(pat)
             prop.status = "applied"
             prop.applied_at = now.isoformat()

@@ -150,3 +150,107 @@ def test_proposals_md_shows_what_codex_will_get(home, tmp_path, draft, shown):
 
 def test_default_config_file_documents_the_codex_target(home):
     assert 'codex_agents_md = "~/.codex/AGENTS.md"' in config.default_toml()
+
+
+# --- friction seen only in Codex ---
+
+@pytest.fixture
+def codex_on(cfg, tmp_path):
+    f = {k: (tmp_path / v).as_posix() for k, v in dict(rules_file="rules.md", claude_md="CLAUDE.md", codex_agents_md="codex/AGENTS.md").items()}
+    paths.config_path().write_text("[sources]\ncodex = true\n[phase2]\n" + "".join(f'{k} = "{v}"\n' for k, v in f.items()), encoding="utf-8")
+    return cfg
+
+
+def _codex_only(pid="cx", n=3):
+    return _pattern(pid, evidence=[_ev(f"{pid}{i}", "codex") for i in range(n)])
+
+
+def _propose(seen=None, **draft):
+    def runner(prompt, *a):
+        if seen is not None:
+            seen.append(json.loads(prompt.split("```json\n", 1)[1].split("\n```", 1)[0]))
+        return json.dumps({"result": json.dumps({"rationale": "x", **draft})})
+    return proposer.propose(5, 3, NOW, "m", runner=runner)
+
+
+def test_codex_sessions_make_a_pattern_eligible_only_while_codex_gets_rules(codex_on):
+    patterns_store.save(_codex_only())
+    patterns_store.save(_pattern("mix", evidence=[_ev("k", "claude-code"), _ev("m1", "codex"), _ev("m2", "codex")]))
+    patterns_store.save(_pattern("oc", evidence=[_ev(f"o{i}", "opencode") for i in range(5)]))
+    assert {p.id for p in proposer.select_candidates(9, 3, NOW)} == {"cx", "mix"}
+    assert [p.id for p in proposer.unreachable_candidates(3)] == ["oc"]
+    paths.config_path().unlink()
+    assert proposer.select_candidates(9, 3, NOW) == []
+
+
+def test_codex_only_rule_never_reaches_claude_code(codex_on, tmp_path):
+    patterns_store.save(_codex_only())
+    seen = []
+    assert _propose(seen, rule_text="For CC.", codex_rule_text="For Codex.") == 1
+    assert seen[0]["pattern"]["write_to"] == ["codex"] and "keep me" in seen[0]["codex_rules"]
+    prop = proposals_store.get("p-cx")
+    assert (prop.rule_text, prop.codex_rule_text) == ("", "For Codex.")
+    md = paths.proposals_md_path().read_text(encoding="utf-8")
+    assert "```\nFor Codex.\n```" in md and "仅写入 Codex" in md
+    assert applier.apply(["p-cx"], config.load(), now=NOW) == 1
+    assert "- For Codex.\n" in (tmp_path / "codex/AGENTS.md").read_text(encoding="utf-8")
+    assert not (tmp_path / "rules.md").exists() and not (tmp_path / "CLAUDE.md").exists()
+    p = patterns_store.get("cx")
+    assert p.applied_at is None and p.codex_applied_at == NOW.isoformat() and p.applied_rule == "For Codex."
+
+
+def test_codex_only_rule_put_in_the_wrong_field_is_still_used(codex_on):
+    patterns_store.save(_codex_only())
+    assert _propose(rule_text="Rule.") == 1
+    assert (proposals_store.get("p-cx").rule_text, proposals_store.get("p-cx").codex_rule_text) == ("", "Rule.")
+
+
+def test_no_rule_for_either_tool_means_no_proposal(codex_on):
+    patterns_store.save(_codex_only())
+    assert _propose(rule_text="", codex_rule_text="") == 0
+
+
+def test_codex_only_proposal_waits_while_codex_is_off(codex_on):
+    patterns_store.save(_codex_only())
+    _propose(codex_rule_text="R")
+    codex_on.codex_agents_md = ""
+    assert applier.apply(["p-cx"], codex_on, now=NOW) == 0
+    assert proposals_store.get("p-cx").status == "drafted"
+
+
+def test_codex_only_rule_is_treated_as_applied_everywhere(home, monkeypatch):
+    from totalrecall import synth
+    paths.ensure_dirs()
+    ev = [_ev("a", "codex", "2026-06-25T00:00:00Z"), _ev("b", "codex", "2026-06-26T00:00:00Z")]
+    patterns_store.save(_pattern("cx", evidence=ev, codex_applied_at="2026-06-20T00:00:00Z", applied_rule="r"))
+    assert derive_status(patterns_store.get("cx"), NOW) == "ineffective"
+    entry = catalog.build(0, NOW)[0]                                  # pinned although top_k is 0
+    assert entry["applied"] is True and entry["rule_scope"] == ["codex"]
+    monkeypatch.setattr(synth, "_ask_merges", lambda *a: pytest.fail("applied patterns must not be merged"))
+    synth.run(config.Config())
+    render.write(NOW, 1, 1)
+    assert "应用后复发: codex×2 (自 2026-06-20)" in paths.insights_path().read_text(encoding="utf-8")
+
+
+
+def test_propose_works_with_the_codex_target_switched_off(home):
+    paths.ensure_dirs()
+    paths.config_path().write_text("[sources]\ncodex = true\n[phase2]\ncodex_agents_md = ''\n", encoding="utf-8")
+    patterns_store.save(_pattern(evidence=[_ev(f"s{i}", "claude-code") for i in range(3)]))
+    seen = []
+    assert _propose(seen, rule_text="R") == 1 and "codex_rules" not in seen[0]
+
+
+def test_a_pattern_that_needs_no_rule_is_asked_about_once(codex_on):
+    patterns_store.save(_codex_only())
+    assert _propose(rule_text="", codex_rule_text="") == 0
+    assert proposals_store.get("p-cx").status == "declined"
+    assert "- cx: x" in paths.proposals_md_path().read_text(encoding="utf-8")
+    assert proposer.select_candidates(9, 3, NOW) == []
+
+
+def test_an_unusable_reply_is_not_a_decision(codex_on):
+    patterns_store.save(_codex_only())
+    assert proposer.propose(5, 3, NOW, "m", runner=lambda *a: json.dumps({"result": "sorry"})) == 0
+    assert _propose() == 0                                         # neither text was given
+    assert [p.id for p in proposer.select_candidates(9, 3, NOW)] == ["cx"]

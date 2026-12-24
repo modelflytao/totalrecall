@@ -12,7 +12,7 @@ class Proposal:
     target_file: str
     rule_text: str
     rationale: str
-    status: str = "drafted"      # drafted | applied | rejected | stale
+    status: str = "drafted"      # drafted | applied | rejected | stale | declined
     created_at: str = ""
     applied_at: Optional[str] = None
     codex_rule_text: Optional[str] = None   # None: same as rule_text; "": not for Codex

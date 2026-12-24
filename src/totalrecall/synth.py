@@ -64,7 +64,7 @@ def _merge_into(keep_id: str, dup_id: str) -> None:
 
 
 def run(cfg: config.Config) -> None:
-    patterns = [p for p in patterns_store.all() if not p.applied_at]   # protect applied patterns
+    patterns = [p for p in patterns_store.all() if not p.applied]   # protect applied patterns
     if not patterns:
         return
     allowed = {p.id for p in patterns}      # the model may name applied or invented ids

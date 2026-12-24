@@ -60,7 +60,7 @@ def write(now: datetime, n_sessions: int, n_projects: int) -> None:
         lines.append(f"- **{p.title}** (×{p.occurrences}) → {p.phase2_hint}")
 
     # --- Phase 2: applied-rule outcomes ---
-    applied = [p for p in patterns if p.applied_at]
+    applied = [p for p in patterns if p.applied]
     if applied:
         buckets: dict[str, list] = {"resolved": [], "ineffective": [], "waived": [], "pending": []}
         for p in applied:

@@ -11,6 +11,12 @@ def test_skill_specifies_json_object_and_fields():
     assert "CLAUDE.md" in text
 
 
+def test_skill_covers_codex_only_rules_and_measurement_artifacts():
+    text = SKILL.read_text(encoding="utf-8")
+    assert "write_to" in text and "codex_rules" in text
+    assert "not a real friction" in text.lower() and "tool output" in text.lower()
+
+
 def test_skill_states_reachability_and_drafting_norms():
     # Forensics (docs/ineffective-rules-forensics.md): rules that survived were
     # "trigger -> discrete action"; rules that failed left self-exemptable exceptions,

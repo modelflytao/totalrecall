@@ -10,12 +10,16 @@ sample of their CLAUDE.md style. Draft ONE concise rule that would prevent this 
 
 ## Input (in the prompt)
 - `pattern`: { title, description, phase2_hint, occurrences, evidence_tools,
-  reachable_sessions, evidence_snippets }
+  reachable_sessions, write_to, evidence_snippets }
   - `evidence_tools`: how many evidence items came from each tool
     (`claude-code` / `codex` / `opencode`)
-  - `reachable_sessions`: distinct Claude Code sessions among the evidence — the only
-    sessions where the rule you draft will ever be read
+  - `reachable_sessions`: distinct sessions among the evidence in which a rule could have
+    been read
+  - `write_to`: the tools this rule will be written for. If it is only `["codex"]`, the friction
+    never happened in Claude Code: set `rule_text` to "" and draft `codex_rule_text` alone
 - `existing_rules`: current content of the managed rules file (avoid duplicating these)
+- `codex_rules` (only when Codex is in `write_to`): the current AGENTS.md; do not duplicate or
+  contradict it in `codex_rule_text`
 - `claude_md_sample`: first lines of the user's CLAUDE.md (match this voice/format)
 
 ## Where the rule lands (reachability — read this first)
@@ -31,6 +35,14 @@ Therefore:
   delegating, put X in the sub-agent prompt"), not as a rule the sub-agent must obey.
 - If the friction is an infrastructure behaviour no model instruction can prevent
   (API stream cut-off, harness truncation), set `rule_text` to "".
+
+## Not a real friction (set BOTH texts to "")
+The patterns come from an analyzer that saw shortened sessions without tool output, so some
+describe its own blind spots. Do not draft a rule when the whole complaint is that:
+- a claim, number or sub-agent result was "unverifiable" or "not visible" in the session;
+- a prompt, script or reply was cut off, or a tool status was null;
+- no file was written, judged only by `n_edits=0`;
+- the reply contained markup its own tool requires (e.g. Codex's `<oai-mem-citation>`).
 
 ## Drafting norms (what actually holds, per forensic review of applied rules)
 - **Trigger → discrete action.** Rules that name a clear trigger phrase or situation

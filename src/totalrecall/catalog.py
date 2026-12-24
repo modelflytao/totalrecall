@@ -10,7 +10,7 @@ def build(top_k: int, now: datetime) -> list[dict]:
     chosen = list(ranked[:top_k])
     seen = {p.id for p in chosen}
     for p in pats:                       # always pin applied patterns so recurrence re-attributes
-        if p.applied_at and p.id not in seen:
+        if p.applied and p.id not in seen:
             chosen.append(p)
             seen.add(p.id)
     # applied/rule_scope tell the analyzer which entries are live rules and in which
@@ -19,7 +19,7 @@ def build(top_k: int, now: datetime) -> list[dict]:
     return [
         {"id": p.id, "category": p.category,       # title is just description[:80]
          "description": p.description[:160],
-         "applied": bool(p.applied_at),
+         "applied": p.applied,
          "rule_scope": list(rule_targets(p)) or None}
         for p in chosen
     ]
